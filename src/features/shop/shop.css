@@ -1,0 +1,266 @@
+.store-tools,
+.store-tools summary,
+.store-tools > a,
+.store-menu a,
+.stepper,
+.stepper button,
+.shop-actions,
+.shop-actions > * {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.store-tools {
+  margin: auto;
+  max-width: 80rem;
+  padding: 0 clamp(1rem, 3vw, 2rem);
+  gap: 1.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.store-tools summary,
+.store-tools > a {
+  min-height: 46px;
+  cursor: pointer;
+  list-style: none;
+}
+.store-tools b {
+  border-radius: 20px;
+  min-width: 21px;
+  padding: 2px 5px;
+  text-align: center;
+  font-size: 11px;
+  background: #284365;
+}
+.store-tools a:last-child b {
+  background: #66eee0;
+  color: #0b1f3a;
+}
+.store-tools > a:hover,
+.store-tools summary:hover,
+.store-tools .active {
+  color: #65f6de;
+}
+.store-tools details {
+  position: relative;
+}
+.store-menu {
+  position: absolute;
+  z-index: 35;
+  width: min(345px, 90vw);
+  background: white;
+  color: #122c4f;
+  border-radius: 0 0 14px 14px;
+  padding: 10px;
+  box-shadow: 0 12px 35px #10244024;
+  max-height: 60dvh;
+  overflow: auto;
+}
+.store-menu a {
+  padding: 12px;
+  justify-content: space-between;
+  border-radius: 9px;
+}
+.store-menu a:hover {
+  background: #eff6ff;
+}
+.store-menu span {
+  color: #526680;
+  font-size: 12px;
+}
+.shop-actions {
+  margin-top: 14px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.shop-actions > *,
+.stepper button {
+  border: 1px solid #d6dfeb;
+  border-radius: 9px;
+  min-height: 39px;
+  min-width: 38px;
+  justify-content: center;
+  cursor: pointer;
+}
+.shop-actions [aria-pressed='true'] {
+  background: #e6efff;
+  color: #174abc;
+  border-color: #b6cefa;
+}
+.shop-actions .quote-button {
+  font-size: 13px;
+  font-weight: 600;
+  flex: 1;
+  background: #185ae5;
+  color: white;
+  border: 0;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+.shop-actions > *:hover {
+  border-color: #185ae5;
+}
+.shop-actions .quote-button:hover {
+  background: #1046bc;
+}
+.shop-notice:not(:empty) {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  width: max-content;
+  max-width: 92%;
+  background: #0b1f3a;
+  color: white;
+  border-radius: 12px;
+  padding: 12px 20px;
+  font-size: 14px;
+  pointer-events: none;
+}
+.stepper input {
+  width: 42px;
+  text-align: center;
+  appearance: textfield;
+}
+.stepper input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.stepper button:disabled {
+  opacity: 0.5;
+}
+.compare-grid {
+  width: 100%;
+  text-align: left;
+  font-size: 0.9rem;
+}
+.compare-grid :is(th, td) {
+  padding: 18px;
+  border: 1px solid #e1e8f3;
+  vertical-align: top;
+}
+.compare-grid td {
+  min-width: 264px;
+}
+.compare-grid tr > :first-child {
+  position: sticky;
+  left: 0;
+  background: #f6f9fe;
+  max-width: 145px;
+  overflow-wrap: anywhere;
+}
+.compare-grid .shop-actions {
+  margin: 0;
+}
+@media (max-width: 850px) {
+  .store-tools {
+    gap: 12px;
+  }
+  .store-tools .builder-link {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .store-tools > a span {
+    display: none;
+  }
+  .store-tools {
+    gap: 9px;
+    font-size: 12px;
+    padding-inline: 10px;
+  }
+  .store-tools > a,
+  .store-tools summary {
+    gap: 4px;
+  }
+  .compare-grid :is(th, td) {
+    padding: 10px;
+  }
+  .compare-grid tr > :first-child {
+    position: static;
+    min-width: 90px;
+  }
+  .compare-grid td {
+    min-width: 235px;
+  }
+}
+.store-links,
+.store-links a,
+.store-navigation {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.store-links a {
+  gap: 6px;
+  position: relative;
+  font-size: 13px;
+  font-weight: 600;
+}
+.store-links b {
+  color: #fff;
+  background: #154ec2;
+  font-size: 11px;
+  border-radius: 20px;
+  padding: 1px 6px;
+}
+.store-links a:hover,
+.store-links a.active {
+  color: #154ec2;
+}
+.store-navigation {
+  gap: clamp(1rem, 2vw, 2rem);
+}
+.store-navigation a {
+  padding: 14px 0;
+}
+.store-navigation a:hover,
+.store-navigation a.active {
+  color: #71f7e4;
+}
+.store-tools summary {
+  padding-right: 1rem;
+  border-right: 1px solid #ffffff35;
+}
+.store-tools summary:hover {
+  color: #71f7e4;
+}
+
+@media (max-width: 1023px) {
+  .store-navigation,
+  .store-tools .store-contact {
+    display: none;
+  }
+  .store-links a {
+    min-height: 44px;
+  }
+  .store-links a.active,
+  .store-links a:hover {
+    color: #71f7e4;
+  }
+  .store-links b {
+    background: #284365;
+  }
+}
+@media (max-width: 420px) {
+  .store-links {
+    gap: 10px;
+  }
+  .store-tools summary {
+    padding-right: 6px;
+  }
+  .store-links a {
+    gap: 3px;
+  }
+}
+@media (max-width: 360px) {
+  .store-links {
+    gap: 6px;
+  }
+  .store-tools {
+    gap: 3px;
+  }
+  .store-tools summary > svg:first-child {
+    display: none;
+  }
+}

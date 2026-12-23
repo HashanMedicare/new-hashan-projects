@@ -1,0 +1,163 @@
+.project-area {
+  background-color: #f4f7fc;
+  background-image:
+    linear-gradient(to right, rgba(11, 31, 58, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(11, 31, 58, 0.035) 1px, transparent 1px);
+  background-size: 32px 32px;
+  color: #0b1f3a;
+  padding: clamp(2.25rem, 5vw, 4.5rem) max(1rem, 4vw);
+  overflow-wrap: anywhere;
+}
+
+.project-area h1 {
+  font-size: clamp(1.9rem, 4vw, 3rem);
+  line-height: 1.13;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #0b1f3a;
+}
+
+.project-area h2 {
+  font-weight: 600;
+  font-size: 1.16rem;
+  color: #0b1f3a;
+}
+
+.project-eyebrow {
+  color: #154ec2;
+  font-size: 0.75rem;
+  letter-spacing: 0.11em;
+  font-weight: 700;
+  text-transform: uppercase;
+  margin-bottom: 0.6rem;
+}
+
+.project-panel {
+  display: block;
+  min-width: 0;
+  background: #ffffff;
+  border: 1px solid #dbe3ef;
+  padding: clamp(1.15rem, 2.7vw, 2rem);
+  border-radius: 1.15rem;
+  box-shadow:
+    0 1px 2px rgba(11, 31, 58, 0.04),
+    0 10px 26px -10px rgba(11, 31, 58, 0.08);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+
+a.project-panel:hover {
+  transform: translateY(-2px);
+  border-color: #3b82f6;
+  box-shadow:
+    0 4px 12px rgba(11, 31, 58, 0.06),
+    0 16px 32px -12px rgba(29, 99, 237, 0.14);
+}
+
+.project-panel.grid {
+  display: grid;
+}
+
+.project-area label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: #0f172a;
+  min-width: 0;
+}
+
+.project-area :is(input, textarea, select) {
+  margin-top: 0.4rem;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid #cbd5e1;
+  padding: 0.72rem 0.85rem;
+  font-size: 0.975rem;
+  font-weight: 400;
+  color: #0f172a;
+  border-radius: 0.75rem;
+  background: #f8fafc;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.project-area :is(input, textarea, select):focus {
+  outline: none;
+  border-color: #1d63ed;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(29, 99, 237, 0.14);
+}
+
+.project-area textarea {
+  resize: vertical;
+}
+
+.project-area :is(input, textarea):invalid:user-invalid {
+  border-color: #b42318;
+}
+
+.project-area button {
+  cursor: pointer;
+}
+
+.project-btn,
+.project-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  color: #154ec2;
+  font-size: 0.925rem;
+  font-weight: 600;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease,
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.project-link:hover {
+  text-decoration: underline;
+}
+
+.project-btn {
+  border-radius: 0.75rem;
+  background: #185ae5;
+  color: #ffffff;
+  padding: 0.82rem 1.2rem;
+  box-shadow: 0 4px 12px -2px rgba(24, 90, 229, 0.28);
+}
+
+.project-btn:hover {
+  background: #1046bc;
+  box-shadow: 0 6px 16px -2px rgba(16, 70, 188, 0.34);
+}
+
+.project-btn:disabled {
+  background: #516683;
+  box-shadow: none;
+  cursor: wait;
+}
+
+.project-area :focus-visible {
+  outline: 3px solid #185ae5;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-panel,
+  .project-area :is(input, textarea, select),
+  .project-btn,
+  .project-link {
+    transition: none;
+  }
+  a.project-panel:hover {
+    transform: none;
+  }
+}

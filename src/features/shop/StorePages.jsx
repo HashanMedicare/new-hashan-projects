@@ -1,0 +1,375 @@
+import { useState, useRef, useEffect } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import {
+  Heart,
+  Scale,
+  ShoppingCart,
+  ChevronDown,
+  LayoutGrid,
+  Trash2,
+  Mail,
+  Minus,
+  Plus,
+} from 'lucide-react';
+import { useShop, ProductActions } from './Shop';
+import { catalogue, quote, maxQuantity } from './store';
+import { categories, products } from '../../data/products';
+import { siteInfo } from '../../data/siteInfo';
+import ProductCard from '../../components/products/ProductCard';
+import { money } from './store';
+
+export function StoreLinks() {
+  const { wishlist, comparison, cart } = useShop();
+  return (
+    <div className="store-links">
+      {[
+        [Heart, 'Wishlist', '/wishlist', wishlist.length],
+        [Scale, 'Compare', '/compare', comparison.length],
+        [ShoppingCart, 'Enquiry cart', '/cart', Object.values(cart).reduce((a, b) => a + b, 0)],
+      ].map(([Icon, label, path, count]) => (
+        <NavLink key={path} to={path}>
+          <Icon size={18} />
+          <span className="max-[1151px]:sr-only">{label}</span> <b>{count}</b>
+        </NavLink>
+      ))}
+    </div>
+  );
+}
+
+export function StoreBar() {
+  const { temporary } = useShop();
+  const menu = useRef();
+  const location = useLocation();
+  useEffect(() => {
+    menu.current.open = false;
+  }, [location]);
+  useEffect(() => {
+    function close(e) {
+      if (!menu.current.contains(e.target)) menu.current.open = false;
+    }
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, []);
+  return (
+    <>
+      <nav aria-label="Primary" className="bg-navy-900 text-white">
+        <div className="store-tools">
+          <details
+            ref={menu}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) menu.current.open = false;
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                menu.current.open = false;
+                menu.current.querySelector('summary').focus();
+              }
+            }}
+          >
+            <summary>
+              <LayoutGrid size={17} /> Categories <ChevronDown size={14} />
+            </summary>
+            <div className="store-menu">
+              <Link to="/products">
+                All components <span>{products.length}</span>
+              </Link>
+              {categories.map((c) => (
+                <Link key={c.slug} to={'/products?category=' + c.slug}>
+                  {c.name}
+                  <span>{c.count}</span>
+                </Link>
+              ))}
+            </div>
+          </details>
+          <div className="store-navigation">
+            {Object.entries({
+              '/': 'Home',
+              '/products': 'Components',
+              '/projects': 'Ready-made projects',
+              '/projects/custom': 'Project builder',
+              '/services': 'Services',
+              '/about': 'About',
+            }).map(([path, label]) => (
+              <NavLink key={path} end to={path}>
+                {label}
+              </NavLink>
+            ))}
+          </div>
+          <div className="flex-1" />
+          <div className="flex lg:hidden">
+            <StoreLinks />
+          </div>
+          <Link className="store-contact" to="/contact">
+            Contact us →
+          </Link>
+        </div>
+      </nav>
+      {temporary && (
+        <p role="status" className="bg-amber-50 p-2 text-center text-sm">
+          Browser storage unavailable. Selections will last until you reload.
+        </p>
+      )}
+    </>
+  );
+}
+
+function Frame({ title, children, empty }) {
+  return (
+    <div className="bg-surface py-10 text-navy-900 min-h-[55vh]">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+          <Link className="project-link" to="/products">
+            Browse components →
+          </Link>
+        </div>
+        {empty ? (
+          <div className="project-panel py-16 text-center">
+            <h2 className="font-semibold">{empty}</h2>
+            <Link className="project-btn mt-6" to="/products">
+              Find components
+            </Link>
+          </div>
+        ) : (
+          children
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function Wishlist() {
+  const { wishlist } = useShop();
+  return (
+    <Frame title="Wishlist" empty={!wishlist.length && 'Save parts with the heart on any component.'}>
+      <p className="mb-5">
+        Saved in this browser. Add parts to your enquiry or compare them side by side.
+      </p>
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {wishlist.map((s) => (
+          <ProductCard key={s} product={catalogue.get(s)} />
+        ))}
+      </div>
+    </Frame>
+  );
+}
+
+export function Compare() {
+  const { comparison, toggleCompare } = useShop();
+  const items = comparison.map((s) => catalogue.get(s));
+  const rows = [
+    ['Listed price', (p) => p.formattedPrice],
+    ['Availability', (p) => (p.isInStock ? 'In stock' : 'Out of stock')],
+    [
+      'Category',
+      (p) =>
+        categories
+          .filter((c) => p.categories.includes(c.slug))
+          .map((c) => c.name)
+          .join(', ') || 'Unassigned',
+    ],
+    [
+      'Specifications',
+      (p) => p.specs?.map((x) => x.label + ' ' + x.value).join(', ') || 'Ask for specifications',
+    ],
+  ];
+  return (
+    <Frame title="Compare components">
+      <p className="mb-4">
+        Choose up to three parts. Prices and stock reflect {siteInfo.catalogSnapshotDate}.
+      </p>
+      {items.length < 3 && (
+        <label className="mb-6 block font-medium">
+          Add to comparison
+          <select
+            className="mt-2 block max-w-full rounded-xl border border-slate-300 bg-white p-3"
+            value=""
+            onChange={(e) => toggleCompare(e.target.value)}
+          >
+            <option disabled value="">
+              Choose a component
+            </option>
+            {products
+              .filter((p) => !items.includes(p))
+              .map((p) => (
+                <option key={p.slug} value={p.slug}>
+                  {p.name}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
+      {items.length > 0 && (
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Comparison table"
+          className="overflow-auto rounded-2xl border border-slate-200 bg-white"
+        >
+          <table className="compare-grid">
+            <thead>
+              <tr>
+                <th>Component</th>
+                {items.map((p) => (
+                  <th key={p.slug} scope="col">
+                    <Link to={'/products/' + p.slug}>
+                      <img className="mx-auto mb-3 h-28 object-contain" src={p.image} alt="" />
+                      {p.name}
+                    </Link>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(([name, get]) => (
+                <tr key={name}>
+                  <th scope="row">{name}</th>
+                  {items.map((p) => (
+                    <td key={p.slug}>{get(p)}</td>
+                  ))}
+                </tr>
+              ))}
+              <tr>
+                <th scope="row">Enquiry</th>
+                {items.map((p) => (
+                  <td key={p.slug}>
+                    <ProductActions product={p} />
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Frame>
+  );
+}
+
+function Quantity({ product, quantity }) {
+  const { setQuantity } = useShop();
+  const [value, setValue] = useState(String(quantity));
+  const change = (n) => setQuantity(product.slug, n);
+  return (
+    <div className="stepper">
+      <button
+        disabled={quantity === 1}
+        aria-label={'Decrease ' + product.name}
+        onClick={() => change(quantity - 1)}
+      >
+        <Minus size={15} />
+      </button>
+      <input
+        aria-label={'Quantity for ' + product.name}
+        type="number"
+        min="1"
+        max={maxQuantity}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+        onBlur={() => {
+          const n = Math.min(maxQuantity, Math.max(1, Math.round(+value || quantity)));
+          setValue(String(n));
+          change(n);
+        }}
+      />
+      <button
+        disabled={quantity === maxQuantity}
+        aria-label={'Increase ' + product.name}
+        onClick={() => change(quantity + 1)}
+      >
+        <Plus size={15} />
+      </button>
+    </div>
+  );
+}
+
+export function Cart() {
+  const { cart, setQuantity } = useShop();
+  const [notes, setNotes] = useState('');
+  const { lines, estimate, body, url, quantity } = quote(cart, notes);
+  return (
+    <Frame title="Enquiry cart" empty={!lines.length && 'Add components to request one combined quote.'}>
+      <div className="grid items-start gap-6 lg:grid-cols-[1.7fr_1fr]">
+        <section
+          aria-label="Selected components"
+          className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white px-5"
+        >
+          {lines.map(({ product: p, quantity: q }) => (
+            <div key={p.slug} className="flex flex-wrap items-center gap-4 py-5">
+              <Link to={'/products/' + p.slug} className="flex flex-1 basis-56 items-center gap-4">
+                <img src={p.image} alt="" className="size-16 object-contain" />
+                <div>
+                  <strong>{p.name}</strong>
+                  <p className="text-sm text-slate-600">{p.formattedPrice} each</p>
+                  {!p.isInStock && (
+                    <p className="text-sm text-amber-900">Out of stock · ask about restocking</p>
+                  )}
+                </div>
+              </Link>
+              <Quantity key={q} product={p} quantity={q} />
+              <strong className="min-w-20 text-right">{money.format(q * p.price)}</strong>
+              <button
+                className="p-2 text-slate-600 hover:text-red-700"
+                aria-label={'Remove ' + p.name}
+                onClick={() => setQuantity(p.slug, 0)}
+              >
+                <Trash2 size={18} />
+              </button>
+            </div>
+          ))}
+        </section>
+        <aside className="project-panel space-y-4">
+          <h2 className="text-lg font-bold">Request a quotation</h2>
+          <p className="flex flex-wrap justify-between gap-2" role="status">
+            Estimate for {quantity} {quantity === 1 ? 'unit' : 'units'}{' '}
+            <strong>{estimate === null ? 'On enquiry' : money.format(estimate)}</strong>
+          </p>
+          <p className="text-sm text-slate-600">
+            Based on all selected parts at {siteInfo.catalogSnapshotDate} prices, excluding delivery.
+            Confirm stock and final costs by email.
+          </p>
+          <label className="block text-sm font-semibold">
+            Notes (optional)
+            <textarea
+              rows={3}
+              maxLength={600}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="mt-2 w-full rounded-xl border border-slate-300 p-3 font-normal"
+              placeholder="Project, delivery city or deadline"
+            />
+          </label>
+          <p className="text-sm">
+            Send the draft from your email app to {siteInfo.email}. This does not place an order.
+          </p>
+          {url.length < 1900 ? (
+            <a href={url} className="project-btn w-full">
+              <Mail size={17} />
+              Open quote email
+            </a>
+          ) : (
+            <p>
+              Attach the downloaded list to an email to{' '}
+              <a className="underline" href={'mailto:' + siteInfo.email}>
+                {siteInfo.email}
+              </a>
+              .
+            </p>
+          )}
+          <a
+            download="hashan-quote.txt"
+            className="project-link w-full"
+            href={'data:text/plain;charset=utf-8,' + encodeURIComponent(body)}
+          >
+            Download list
+          </a>
+          <Link to="/projects/custom?from=cart" className="project-link w-full">
+            Use parts in a custom project →
+          </Link>
+        </aside>
+      </div>
+    </Frame>
+  );
+}

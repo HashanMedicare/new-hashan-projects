@@ -1,0 +1,1369 @@
+[
+  {
+    "id": "8a382371-5cec-4493-b4fb-d5dcd057ae75",
+    "name": "TURBIDITY SENSOR",
+    "slug": "turbidity-sensor",
+    "price": 750,
+    "formattedPrice": "₹750.00",
+    "isInStock": false,
+    "inventoryStatus": "out_of_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/turbidity-sensor.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "cc81dbfd-658c-48c3-a1d2-9b3b91ef64cb",
+    "name": "MPU 9250",
+    "slug": "mpu-9250",
+    "price": 550,
+    "formattedPrice": "₹550.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/mpu-9250.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "e619b521-9a81-4a15-821f-10917ea1fc37",
+    "name": "RAIN DROP SENSOR",
+    "slug": "rain-drop-sensor",
+    "price": 100,
+    "formattedPrice": "₹100.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/rain-drop-sensor.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "1f403359-e9cb-4894-88be-5762f385993d",
+    "name": "4 * 4 KEY PAD",
+    "slug": "4-4-key-pad",
+    "price": 100,
+    "formattedPrice": "₹100.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/4-4-key-pad.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "fea85ac2-e096-4e86-8b52-17c918e13084",
+    "name": "WATER FLOW SENSOR",
+    "slug": "water-flow-sensor",
+    "price": 500,
+    "formattedPrice": "₹500.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/water-flow-sensor.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "37abdb9f-b0a6-478f-bcec-6f8502a1ae65",
+    "name": "MPU 6050",
+    "slug": "mpu-6050",
+    "price": 300,
+    "formattedPrice": "₹300.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/mpu-6050.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "938e76c6-1181-4541-8fba-6c77a8737f27",
+    "name": "ECG SENSOR",
+    "slug": "ecg-sensor",
+    "price": 750,
+    "formattedPrice": "₹750.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/ecg-sensor.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "cf6f68cb-fdee-48df-9666-1eefe5d6ae8f",
+    "name": "USB TO TTL",
+    "slug": "usb-to-ttl",
+    "price": 280,
+    "formattedPrice": "₹280.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/usb-to-ttl.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "2a6c845f-55f2-4b6b-aab4-29654794e6b2",
+    "name": "12 V/1 AH ADAPTER",
+    "slug": "12-v1-ah-adapter",
+    "price": 150,
+    "formattedPrice": "₹150.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "power-supplies"
+    ],
+    "image": "/catalog/12-v1-ah-adapter.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "331cb49a-cfef-46ac-ade3-94e0cb85a28f",
+    "name": "LCD DISPLAY",
+    "slug": "lcd-display",
+    "price": 200,
+    "formattedPrice": "₹200.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "electronic-modules-and-displays"
+    ],
+    "image": "/catalog/lcd-display.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "30d5803a-ef88-429d-86ab-b44e8d5c261b",
+    "name": "RESISTOR BOX",
+    "slug": "resistor-box",
+    "price": 60,
+    "formattedPrice": "₹60.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/resistor-box.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "ac1259db-e183-4b38-a72c-1dca9a8563cd",
+    "name": "MINI BREAD BOARD",
+    "slug": "mini-bread-board",
+    "price": 50,
+    "formattedPrice": "₹50.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/mini-bread-board.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "ce54a353-c5ed-431b-9f77-0b83d888c021",
+    "name": "BUZZER",
+    "slug": "buzzer",
+    "price": 35,
+    "formattedPrice": "₹35.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/buzzer.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "354ea1b0-69c8-404f-a06c-c6db53a449e6",
+    "name": "1N 4007 DIODE",
+    "slug": "1n-4007-diode",
+    "price": 30,
+    "formattedPrice": "₹30.00",
+    "isInStock": false,
+    "inventoryStatus": "out_of_stock",
+    "categories": [],
+    "image": "/catalog/1n-4007-diode.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "5cc958e0-5a36-4f44-92c9-2e2ee61a84c4",
+    "name": "ON / OFF SWITCH",
+    "slug": "on-off-switch",
+    "price": 15,
+    "formattedPrice": "₹15.00",
+    "isInStock": false,
+    "inventoryStatus": "out_of_stock",
+    "categories": [],
+    "image": "/catalog/on-off-switch.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "b9e1c80c-27c5-4302-9dcf-6d0f24b0dbc1",
+    "name": "FEMALE BERG STRIP",
+    "slug": "female-to-female-chip",
+    "price": 10,
+    "formattedPrice": "₹10.00",
+    "isInStock": false,
+    "inventoryStatus": "out_of_stock",
+    "categories": [],
+    "image": "/catalog/female-to-female-chip.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "9cf67baf-8bd1-4722-b3d5-5678248f2797",
+    "name": "FEMALE CABLE WITH CONNECTOR",
+    "slug": "female-cable-with-connector",
+    "price": 15,
+    "formattedPrice": "₹15.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/female-cable-with-connector.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "5581a48c-d88c-45c0-b49c-b8ef340a4303",
+    "name": "MALE CABLE WITH CONNECTOR",
+    "slug": "male-cable-with-connector",
+    "price": 15,
+    "formattedPrice": "₹15.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/male-cable-with-connector.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "25f2f801-a653-49de-849f-7949c1fcd491",
+    "name": "BATTERY HW",
+    "slug": "battery-hw",
+    "price": 25,
+    "formattedPrice": "₹25.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "power-supplies"
+    ],
+    "image": "/catalog/battery-hw.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "ceb3c8ee-eaf0-4c96-8f9f-c6ba747d8a65",
+    "name": "BATTERY CAP",
+    "slug": "battery-cap",
+    "price": 8,
+    "formattedPrice": "₹8.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "power-supplies"
+    ],
+    "image": "/catalog/battery-cap.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "477f4811-c6ff-451f-a694-cefebe3c0ff6",
+    "name": "PH SENSOR",
+    "slug": "ph-sensor",
+    "price": 2700,
+    "formattedPrice": "₹2,700.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/ph-sensor.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "8eee6ccb-a921-4428-b555-a04ff0ad55c1",
+    "name": "BO MOTOR",
+    "slug": "bo-motor",
+    "price": 70,
+    "formattedPrice": "₹70.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "motors-drivers-pumps"
+    ],
+    "image": "/catalog/bo-motor.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "30d98e03-4ad2-40b4-9f91-4190e59fdd08",
+    "name": "TDS",
+    "slug": "tds",
+    "price": 700,
+    "formattedPrice": "₹700.00",
+    "isInStock": false,
+    "inventoryStatus": "out_of_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/tds.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "c7f85967-0da8-4cd8-a83e-37572d5fc891",
+    "name": "DOT BOARD",
+    "slug": "dot-board",
+    "price": 60,
+    "formattedPrice": "₹60.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/dot-board.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "7a529024-8678-43e1-bee7-69079962709f",
+    "name": "MALE TO MALE STRIP",
+    "slug": "male-to-male-strip",
+    "price": 10,
+    "formattedPrice": "₹10.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/male-to-male-strip.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "60ed47b6-b33d-4eb8-96be-35a1f49099e8",
+    "name": "2 CHASSE VEHICLE SET",
+    "slug": "2-chasse-vehicle-set",
+    "price": 600,
+    "formattedPrice": "₹600.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/2-chasse-vehicle-set.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "c833a4d7-eb5a-4d96-a65a-fcc3fa12579a",
+    "name": "4 CHASSE VEHICLE SET",
+    "slug": "4-chasse-vehicle-set",
+    "price": 900,
+    "formattedPrice": "₹900.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/4-chasse-vehicle-set.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "7240e9c7-90ee-4fec-9568-4572318212f3",
+    "name": "BREAD BOARD",
+    "slug": "bread-board",
+    "price": 70,
+    "formattedPrice": "₹70.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/bread-board.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "d4f83180-c11d-43af-85bb-5b445d9796e4",
+    "name": "VIBRATION SENSOR",
+    "slug": "vibration-sensor",
+    "price": 100,
+    "formattedPrice": "₹100.00",
+    "isInStock": false,
+    "inventoryStatus": "out_of_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/vibration-sensor.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "e157bfcb-7133-4b80-b49b-cacaae150932",
+    "name": "DS18B20",
+    "slug": "ds-18b-20",
+    "price": 120,
+    "formattedPrice": "₹120.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/ds-18b-20.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "6569a5a7-6f5c-4752-900e-737fdbfafcac",
+    "name": "OLED DISPLAY",
+    "slug": "oled-display",
+    "price": 250,
+    "formattedPrice": "₹250.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "electronic-modules-and-displays"
+    ],
+    "image": "/catalog/oled-display.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "ff745658-4724-4730-a0c8-4245764e6bea",
+    "name": "3 HOLDER",
+    "slug": "3-holder",
+    "price": 80,
+    "formattedPrice": "₹80.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "power-supplies"
+    ],
+    "image": "/catalog/3-holder.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "e6c7fa4c-0d8e-4d33-a2e3-76e5358d6ada",
+    "name": "MIKE SENSOR",
+    "slug": "mike-sensor",
+    "price": 80,
+    "formattedPrice": "₹80.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/mike-sensor.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "f46e5394-1f9f-48d2-8383-a7b360c9d9c0",
+    "name": "ARDUINO NANO BOARD",
+    "slug": "arduino-nano-board",
+    "price": 350,
+    "formattedPrice": "₹350.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "micro-controller-boards"
+    ],
+    "image": "/catalog/arduino-nano-board.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "02f7cb8c-b2d3-489b-bea3-36133593de0e",
+    "name": "BUTTON BRIDGE RECTIFIER",
+    "slug": "button-bridge-rectifier",
+    "price": 20,
+    "formattedPrice": "₹20.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/button-bridge-rectifier.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "1b3e14f6-206e-4b12-9620-cb74ae71639a",
+    "name": "BUCK CONVERTER LM 2596",
+    "slug": "buck-converter-lm-2596",
+    "price": 200,
+    "formattedPrice": "₹200.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/buck-converter-lm-2596.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "ca670a0c-58f4-4f10-a9da-d8fe70f1509c",
+    "name": "SINGLE HOLDER CHARGER",
+    "slug": "single-holder-charger",
+    "price": 150,
+    "formattedPrice": "₹150.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "power-supplies"
+    ],
+    "image": "/catalog/single-holder-charger.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "ebd4b0bb-f65a-4df6-a618-90ad008ceb82",
+    "name": "DOUBLE HOLDER CHARGER",
+    "slug": "double-holder-charger",
+    "price": 220,
+    "formattedPrice": "₹220.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "power-supplies"
+    ],
+    "image": "/catalog/double-holder-charger.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "f51a7b0b-f122-4275-8824-ae29f9cb2795",
+    "name": "DOUBLE HOLDER",
+    "slug": "double-holder",
+    "price": 60,
+    "formattedPrice": "₹60.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "power-supplies"
+    ],
+    "image": "/catalog/double-holder.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "d27b8dca-f42d-4bf0-945c-0ab173082c82",
+    "name": "SERVO SMALL",
+    "slug": "servo-small",
+    "price": 150,
+    "formattedPrice": "₹150.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "motors-drivers-pumps"
+    ],
+    "image": "/catalog/servo-small.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "b7eca792-b739-48ce-a943-1975c4ad9486",
+    "name": "DC CURRENT SENSOR",
+    "slug": "dc-current-sensor",
+    "price": 200,
+    "formattedPrice": "₹200.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/dc-current-sensor.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "1330c616-4f88-4995-9119-b607a7ebbbec",
+    "name": "AD XL 345",
+    "slug": "ad-xl-345",
+    "price": 240,
+    "formattedPrice": "₹240.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "electronic-modules-and-displays"
+    ],
+    "image": "/catalog/ad-xl-345.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "5612cf4f-d50f-454b-877e-a13df0dc6ab9",
+    "name": "12V DC FAN",
+    "slug": "12v-dc-fan",
+    "price": 150,
+    "formattedPrice": "₹150.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/12v-dc-fan.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "380de6a2-d1a1-4d7b-986b-23918a12bb1d",
+    "name": "SINGLE HOLDER",
+    "slug": "single-holder",
+    "price": 50,
+    "formattedPrice": "₹50.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "power-supplies"
+    ],
+    "image": "/catalog/single-holder.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "f269625f-36c7-429e-b7ed-72542005aec1",
+    "name": "ARDUINO UNO BOARD",
+    "slug": "arduino-uno-board",
+    "price": 650,
+    "formattedPrice": "₹650.00",
+    "isInStock": false,
+    "inventoryStatus": "out_of_stock",
+    "categories": [
+      "micro-controller-boards"
+    ],
+    "image": "/catalog/arduino-uno-board.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "4d695493-f0a3-4e8f-91c0-6b5994d096ca",
+    "name": "LDR SMALL",
+    "slug": "ldr-small-1",
+    "price": 15,
+    "formattedPrice": "₹15.00",
+    "isInStock": false,
+    "inventoryStatus": "out_of_stock",
+    "categories": [],
+    "image": "/catalog/ldr-small-1.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "a88050ec-e5e2-4550-b4cc-1fc9c72b0f5b",
+    "name": "18650 BATTERY",
+    "slug": "18650-battery",
+    "price": 100,
+    "formattedPrice": "₹100.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "power-supplies"
+    ],
+    "image": "/catalog/18650-battery.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "61260346-28ae-4b93-81b2-11f551a607d4",
+    "name": "2 CHANNEL RELAY",
+    "slug": "2-channel-relay",
+    "price": 180,
+    "formattedPrice": "₹180.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "electronic-modules-and-displays"
+    ],
+    "image": "/catalog/2-channel-relay.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "f47668e9-2bfa-4804-81e9-034d6f2f052e",
+    "name": "5V RELAY",
+    "slug": "5v-relay",
+    "price": 120,
+    "formattedPrice": "₹120.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "micro-controller-boards"
+    ],
+    "image": "/catalog/5v-relay.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "a70a9f4b-ca32-4261-8343-c889f5d8c276",
+    "name": "TOY MOTOR",
+    "slug": "toy-motor",
+    "price": 60,
+    "formattedPrice": "₹60.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "motors-drivers-pumps"
+    ],
+    "image": "/catalog/toy-motor.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "fe997555-462f-4c04-8f62-8b781d0b2bf5",
+    "name": "GSM 800L",
+    "slug": "gsm-800l",
+    "price": 600,
+    "formattedPrice": "₹600.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "electronic-modules-and-displays"
+    ],
+    "image": "/catalog/gsm-800l.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "6cf00ddb-861f-4d5c-b0bf-750b8138881a",
+    "name": "GSM 900 A",
+    "slug": "gsm-900-a",
+    "price": 1200,
+    "formattedPrice": "₹1,200.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "micro-controller-boards"
+    ],
+    "image": "/catalog/gsm-900-a.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "07e40645-6efd-4d04-afca-f32da3d00b32",
+    "name": "B - TYPE CABLE (ESP32)",
+    "slug": "b-type-cable-esp32",
+    "price": 60,
+    "formattedPrice": "₹60.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "power-supplies"
+    ],
+    "image": "/catalog/b-type-cable-esp32.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "2967038a-faf4-4620-a613-69a1d83d38a8",
+    "name": "FEMALE TO FEMALE",
+    "slug": "female-to-female",
+    "price": 4,
+    "formattedPrice": "₹4.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/female-to-female.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "3fcd2eea-3a2c-4cdd-8b31-0fb0853b9b55",
+    "name": "MALE TO MALE",
+    "slug": "male-to-male",
+    "price": 4,
+    "formattedPrice": "₹4.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/male-to-male.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "e560fd77-6b3c-45c0-8b76-b91b1741ea38",
+    "name": "MALE TO FEMALE",
+    "slug": "male-to-female",
+    "price": 4,
+    "formattedPrice": "₹4.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/male-to-female.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "cd6b1c83-d26a-44f0-862f-f69eb0fba131",
+    "name": "NANO CABLE",
+    "slug": "nano-cable",
+    "price": 70,
+    "formattedPrice": "₹70.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/nano-cable.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "eadcdd02-4ac2-4189-8e4e-7f5a9c2effea",
+    "name": "I2C MODULE",
+    "slug": "12c-module",
+    "price": 100,
+    "formattedPrice": "₹100.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "electronic-modules-and-displays"
+    ],
+    "image": "/catalog/12c-module.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "ad465acb-29e9-416f-a06d-7f9fd15e44cc",
+    "name": "ESP32 CAM",
+    "slug": "esp32-cam",
+    "price": 800,
+    "formattedPrice": "₹800.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "micro-controller-boards"
+    ],
+    "image": "/catalog/esp32-cam.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "ed70e8ac-ef84-491e-8ed4-18f765b640dd",
+    "name": "5V OPTO RELAY",
+    "slug": "5v-opto-relay",
+    "price": 150,
+    "formattedPrice": "₹150.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "micro-controller-boards"
+    ],
+    "image": "/catalog/5v-opto-relay.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "5595c263-95c1-4097-ae31-114528752ce7",
+    "name": "UNO CABLE",
+    "slug": "uno-cable",
+    "price": 70,
+    "formattedPrice": "₹70.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/uno-cable.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "4c3c7d8e-f851-4e6a-a197-9cc22421fbd8",
+    "name": "4 CHANNEL RELAY",
+    "slug": "4-channel-relay",
+    "price": 220,
+    "formattedPrice": "₹220.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "electronic-modules-and-displays"
+    ],
+    "image": "/catalog/4-channel-relay.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "0b253df2-4452-4ea8-8ea0-7d977e710a89",
+    "name": "L298N MODULE",
+    "slug": "l298n-module",
+    "price": 250,
+    "formattedPrice": "₹250.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "micro-controller-boards"
+    ],
+    "image": "/catalog/l298n-module.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "35d3c7e8-61ee-436d-8493-eaf423a720d3",
+    "name": "TRAFFIC LIGHT",
+    "slug": "traffic-light",
+    "price": 120,
+    "formattedPrice": "₹120.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/traffic-light.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "0d438e87-da66-4cd5-9a0c-41db94fcc217",
+    "name": "NODE MCU",
+    "slug": "node-mcu",
+    "price": 350,
+    "formattedPrice": "₹350.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "micro-controller-boards"
+    ],
+    "image": "/catalog/node-mcu.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "d58da585-9c80-446a-b715-019fe8cf3647",
+    "name": "ESP32",
+    "slug": "esp32",
+    "price": 600,
+    "formattedPrice": "₹600.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "micro-controller-boards"
+    ],
+    "image": "/catalog/esp32.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "6017d4f2-3585-4ad9-8b6a-cba24878a6ca",
+    "name": "SOIL MOISTURE SENSOR",
+    "slug": "soil-moisture-sensor",
+    "price": 150,
+    "formattedPrice": "₹150.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/soil-moisture-sensor.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "b3d33430-239f-4b98-b1dd-e5c8e815326e",
+    "name": "I293D BIG DRIVER",
+    "slug": "l293d-big-driver",
+    "price": 250,
+    "formattedPrice": "₹250.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "motors-drivers-pumps"
+    ],
+    "image": "/catalog/l293d-big-driver.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "a92b38fb-21fb-430d-b11d-fc951226f307",
+    "name": "4 DIGIT 7 SEGMENT DISPLAY",
+    "slug": "4-digit-7-segment-display",
+    "price": 200,
+    "formattedPrice": "₹200.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "electronic-modules-and-displays"
+    ],
+    "image": "/catalog/4-digit-7-segment-display.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "2dbd8993-7796-4260-aefb-49c996bdae14",
+    "name": "HEART RATE SENSOR",
+    "slug": "heart-rate-sensor",
+    "price": 250,
+    "formattedPrice": "₹250.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/heart-rate-sensor.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "a0fc1daa-5841-43e3-b4fc-f728bbd01b8e",
+    "name": "DHT 11 SENSOR",
+    "slug": "dht-11-sensor",
+    "price": 150,
+    "formattedPrice": "₹150.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/dht-11-sensor.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "be61f9b7-87da-4918-ad53-0befd8235ee9",
+    "name": "GPS MODULE",
+    "slug": "gps-module",
+    "price": 600,
+    "formattedPrice": "₹600.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/gps-module.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "17f43768-12c9-466a-aa6a-f4777d6d0c89",
+    "name": "MOTION SENSOR",
+    "slug": "motion-sensor",
+    "price": 150,
+    "formattedPrice": "₹150.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/motion-sensor.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "a2723922-55e5-4b39-b37d-653144d5a4d0",
+    "name": "EYE BLINK SENSOR",
+    "slug": "eye-blink-sensor",
+    "price": 180,
+    "formattedPrice": "₹180.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/eye-blink-sensor.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "dfce814d-beaa-4dae-afd4-be94c833de87",
+    "name": "BIG SERVO",
+    "slug": "big-servo",
+    "price": 450,
+    "formattedPrice": "₹450.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "motors-drivers-pumps"
+    ],
+    "image": "/catalog/big-servo.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "313f6d72-00e6-407c-8a2a-0a381bb409bb",
+    "name": "LORA MODULE",
+    "slug": "lora-module",
+    "price": 800,
+    "formattedPrice": "₹800.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/lora-module.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "3d424a1b-60ea-41c9-8968-7b42013f3de4",
+    "name": "IR SENSOR",
+    "slug": "ir-sensor",
+    "price": 80,
+    "formattedPrice": "₹80.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/ir-sensor.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "fa3b4f2e-e63b-49f6-a52e-092218c1ead2",
+    "name": "ULTRA SONIC SENSOR",
+    "slug": "ultra-sonic-sensor",
+    "price": 150,
+    "formattedPrice": "₹150.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/ultra-sonic-sensor.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "79ed0537-468e-4c2d-a144-2182bcb0840c",
+    "name": "RFID FULL SET",
+    "slug": "rfid-full-set",
+    "price": 200,
+    "formattedPrice": "₹200.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/rfid-full-set.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "735e56fd-192a-4b6a-8cbb-8c566e9a75db",
+    "name": "LDR MODULE",
+    "slug": "ldr-module",
+    "price": 120,
+    "formattedPrice": "₹120.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/ldr-module.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "30408d87-d2a2-4254-956c-df7b042d8d7c",
+    "name": "LM 35",
+    "slug": "lm-35",
+    "price": 120,
+    "formattedPrice": "₹120.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [],
+    "image": "/catalog/lm-35.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "46a11c93-70bb-4f28-ab68-abcf868a5619",
+    "name": "STEPPER MOTOR WITH DRIVE SMALL",
+    "slug": "stepper-motor-with-drive-small",
+    "price": 250,
+    "formattedPrice": "₹250.00",
+    "isInStock": false,
+    "inventoryStatus": "out_of_stock",
+    "categories": [
+      "motors-drivers-pumps"
+    ],
+    "image": "/catalog/stepper-motor-with-drive-small.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "5ba55142-bf1f-4cd8-b56e-a126aa7c3aa8",
+    "name": "MQ 8",
+    "slug": "mq-8",
+    "price": 220,
+    "formattedPrice": "₹220.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/mq-8.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "3ff24ec1-ca91-42c0-b1a5-d472ca956a36",
+    "name": "MQ 6",
+    "slug": "mq-6",
+    "price": 220,
+    "formattedPrice": "₹220.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/mq-6.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "fb652e13-cac8-44e8-9a1a-f9bfd432ef47",
+    "name": "AC VOLTAGE SENSOR",
+    "slug": "ac-voltage-sensor",
+    "price": 240,
+    "formattedPrice": "₹240.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/ac-voltage-sensor.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "b28d94a9-37c0-4cec-b681-977b26f27e61",
+    "name": "WATER PUMP",
+    "slug": "water-pump",
+    "price": 120,
+    "formattedPrice": "₹120.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "motors-drivers-pumps"
+    ],
+    "image": "/catalog/water-pump.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "acf7c5ed-0017-4d59-9afb-e4be63fc7abd",
+    "name": "MAX 30100",
+    "slug": "max-30100",
+    "price": 220,
+    "formattedPrice": "₹220.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/max-30100.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "314cfb79-f4b7-4fd7-950c-ebd4beb2bbf1",
+    "name": "MQ 135",
+    "slug": "mq-135",
+    "price": 220,
+    "formattedPrice": "₹220.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/mq-135.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "859dc1f7-a2cb-4064-96a9-55b3679d108b",
+    "name": "MQ 2",
+    "slug": "mq-2",
+    "price": 220,
+    "formattedPrice": "₹220.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/mq-2.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "917cc109-6c8a-4772-9dff-ba6ac54bc09f",
+    "name": "FLAME SENSOR",
+    "slug": "flame-sensor",
+    "price": 100,
+    "formattedPrice": "₹100.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/flame-sensor.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "90ba2987-9e10-4b66-8825-e470423cd2db",
+    "name": "MQ 5",
+    "slug": "mq-5",
+    "price": 220,
+    "formattedPrice": "₹220.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/mq-5.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "f210b095-d5a1-4074-8d56-7fb39e373e0d",
+    "name": "MQ 4",
+    "slug": "mq-4",
+    "price": 220,
+    "formattedPrice": "₹220.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/mq-4.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "e11e8683-ca51-445a-86ea-20726447a4c3",
+    "name": "MQ 7",
+    "slug": "mq-7",
+    "price": 220,
+    "formattedPrice": "₹220.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/mq-7.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "68947947-db5f-4fe1-80fb-1cb691d396d6",
+    "name": "MQ 3",
+    "slug": "mq-3",
+    "price": 220,
+    "formattedPrice": "₹220.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/mq-3.webp",
+    "description": null,
+    "specs": null
+  },
+  {
+    "id": "fcba9e37-0898-4e4b-852f-c6ba70a84ac8",
+    "name": "MQ 9",
+    "slug": "mq-9",
+    "price": 220,
+    "formattedPrice": "₹220.00",
+    "isInStock": true,
+    "inventoryStatus": "in_stock",
+    "categories": [
+      "sensors"
+    ],
+    "image": "/catalog/mq-9.webp",
+    "description": null,
+    "specs": null
+  }
+]

@@ -1,0 +1,105 @@
+import { ProductActions } from '../../features/shop/Shop';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Cpu, ArrowUpRight, MessageSquare } from 'lucide-react';
+
+const CATEGORY_LABELS = {
+  sensors: 'Sensors',
+  'power-supplies': 'Power & Batteries',
+  '3d-parts': '3D Parts',
+  'micro-controller-boards': 'Microcontrollers',
+  'motors-drivers-pumps': 'Motors & Drivers',
+  'electronic-modules-and-displays': 'Modules & Displays',
+  'electric-vehicle-parts': 'EV Parts',
+};
+
+export default function ProductCard({ product }) {
+  const [imgError, setImgError] = useState(false);
+
+  const hasImage = Boolean(product?.image) && !imgError;
+  const priceLabel =
+    product?.formattedPrice ||
+    (typeof product?.price === 'number' ? `₹${product.price.toFixed(2)}` : 'Price on enquiry');
+  const inStock = product?.isInStock;
+  const primaryCategory = product?.categories?.[0];
+  const categoryLabel = primaryCategory ? CATEGORY_LABELS[primaryCategory] || primaryCategory : null;
+
+  return (
+    <article className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs ring-1 ring-transparent transition-all duration-200 hover:-translate-y-1 hover:border-electric-500/40 hover:shadow-xl hover:shadow-navy-900/8 hover:ring-electric-500/15">
+      <Link
+        to={`/products/${product.slug}`}
+        className="relative flex aspect-[5/4] items-center justify-center overflow-hidden bg-gradient-to-b from-surface via-slate-50 to-slate-100/80 px-5 pb-4 pt-11"
+      >
+        {hasImage ? (
+          <img
+            src={product.image}
+            alt={product.name}
+            loading="lazy"
+            onError={() => setImgError(true)}
+            className="h-full w-full object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex flex-col items-center justify-center gap-2 text-slate-400">
+            <Cpu className="h-10 w-10 stroke-[1.5]" aria-hidden="true" />
+            <span className="text-xs font-medium">Image pending</span>
+          </div>
+        )}
+
+        {typeof inStock === 'boolean' && (
+          <span
+            className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide backdrop-blur-xs ${
+              inStock
+                ? 'bg-teal-50/95 text-teal-800 ring-1 ring-teal-600/25'
+                : 'bg-slate-100/95 text-slate-700 ring-1 ring-slate-300'
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${inStock ? 'bg-teal-600' : 'bg-slate-400'}`}
+              aria-hidden="true"
+            />
+            {inStock ? 'In Stock' : 'Out of Stock'}
+          </span>
+        )}
+      </Link>
+
+      <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
+        <div>
+          {categoryLabel && (
+            <span className="mb-1.5 inline-block text-[11px] font-semibold uppercase tracking-wider text-electric-700">
+              {categoryLabel}
+            </span>
+          )}
+          <Link to={`/products/${product.slug}`} className="block">
+            <h3 className="line-clamp-2 font-display text-sm font-semibold leading-snug text-navy-900 transition-colors group-hover:text-electric-600 sm:text-base">
+              {product.name}
+            </h3>
+          </Link>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
+          <span className="font-display text-base font-bold tabular-nums text-navy-900 sm:text-lg">
+            {priceLabel}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <Link
+              to={`/contact?product=${encodeURIComponent(product.slug)}`}
+              aria-label={`Enquire about ${product.name}`}
+              title={`Enquire about ${product.name}`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-electric-600 hover:bg-electric-50 hover:text-electric-600"
+            >
+              <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+            <Link
+              to={`/products/${product.slug}`}
+              className="inline-flex items-center gap-1 rounded-lg bg-electric-50 px-3 py-1.5 text-xs font-semibold text-electric-700 transition hover:bg-electric-600 hover:text-white"
+            >
+              Details
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+        <ProductActions product={product} />
+      </div>
+    </article>
+  );
+}
