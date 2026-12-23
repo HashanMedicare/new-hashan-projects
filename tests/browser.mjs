@@ -33,10 +33,10 @@ try {
     }
   }
   const resize = width => page.setViewportSize({width, height:850})
-  const routes = new Set(['/', '/products', '/projects', '/projects/custom', '/cart', '/wishlist', '/compare', '/about', '/contact', '/services', '/portfolio', '/blog', '/events', '/programs', ...products.map(p => '/products/' + p.slug)])
+  const routes = new Set(['/', '/products', '/projects', '/projects/custom', '/cart', '/wishlist', '/compare', '/about', '/admin', '/contact', '/services', '/portfolio', '/blog', '/events', '/programs', ...products.map(p => '/products/' + p.slug)])
   const listings = await (await context.request.get('/projects.json')).json()
   for (const item of listings) routes.add('/projects/' + item.slug)
-  for (const path of ['/', '/products', '/products/mpu-9250', '/projects', '/projects/custom', '/cart', '/wishlist', '/compare', '/contact', '/about', '/services', '/portfolio', '/blog', '/events', '/programs']) {
+  for (const path of ['/', '/products', '/products/mpu-9250', '/projects', '/projects/custom', '/cart', '/wishlist', '/compare', '/contact', '/about', '/admin', '/services', '/portfolio', '/blog', '/events', '/programs']) {
     await go(path)
     for (const width of [320,390,768,1024,1440]) {
       await resize(width)

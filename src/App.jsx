@@ -15,6 +15,7 @@ import BlogPage from './pages/BlogPage';
 import PortfolioPage from './pages/PortfolioPage';
 import EventsPage from './pages/EventsPage';
 import AboutPage from './pages/AboutPage';
+import AdminPage from './pages/AdminPage';
 import ContactPage from './pages/ContactPage';
 
 function ScrollToTop() {
@@ -66,6 +67,7 @@ export default function App() {
             <Route path="/portfolio" element={<PortfolioPage />} />
             <Route path="/events" element={<EventsPage />} />
             <Route path="/about" element={<AboutPage />} />
+            <Route path="/admin" element={<AdminPage />} />
             <Route path="/contact" element={<ContactPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>

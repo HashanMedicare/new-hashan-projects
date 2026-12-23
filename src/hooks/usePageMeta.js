@@ -15,6 +15,7 @@ const pages = {
   '/portfolio': ['Portfolio', 'Browse selected electronics and gadget showcase categories from Hashan Projects.'],
   '/events': ['Events', 'Explore electronics workshops, kit assembly sessions, and DIY showcases from Hashan Projects.'],
   '/about': ['About us', 'Learn about Hashan Projects and its mission to support students with electronics kits and components.'],
+  '/admin': ['Admin portal', 'Sign in with Firebase Auth to add and manage Hashan Projects components and ready-made projects.'],
   '/contact': ['Contact us', 'Contact Hashan Projects in Rajapalayam by phone or email about component pricing, availability and specifications.'],
 }
 

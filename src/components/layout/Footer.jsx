@@ -104,6 +104,11 @@ export default function Footer() {
                   Contact &amp; Enquiries
                 </Link>
               </li>
+              <li>
+                <Link to="/admin" className="transition hover:text-white">
+                  Admin Login
+                </Link>
+              </li>
             </ul>
           </div>
 
