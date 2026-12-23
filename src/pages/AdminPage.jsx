@@ -37,6 +37,7 @@ function splitLines(value) {
 
 export default function AdminPage() {
   const [user, setUser] = useState(null);
+  const [demoMode, setDemoMode] = useState(false);
   const [authLoading, setAuthLoading] = useState(isFirebaseConfigured);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -121,6 +122,12 @@ export default function AdminPage() {
   }
 
   async function handleLogout() {
+    if (demoMode) {
+      setDemoMode(false);
+      setStatusMsg('');
+      setSubmitError('');
+      return;
+    }
     const auth = getFirebaseAuth();
     if (auth) await signOut(auth);
   }
@@ -142,7 +149,7 @@ export default function AdminPage() {
     }
     setSaving(true);
     try {
-      await addFirestoreComponent({
+      const payload = {
         id: slug,
         name,
         slug,
@@ -157,7 +164,18 @@ export default function AdminPage() {
         image: compImage.trim() || null,
         description: compDescription.trim() || null,
         specs: null,
-      });
+      };
+      if (demoMode && !isFirebaseConfigured) {
+        setCustomComponents((prev) => [{ firestoreId: `demo-${Date.now()}`, ...payload }, ...prev]);
+        setCompName('');
+        setCompSlug('');
+        setCompPrice('');
+        setCompImage('');
+        setCompDescription('');
+        setStatusMsg(`Added component "${name}" to local preview (not saved to Firestore).`);
+        return;
+      }
+      await addFirestoreComponent(payload);
       setCompName('');
       setCompSlug('');
       setCompPrice('');
@@ -189,7 +207,7 @@ export default function AdminPage() {
     }
     setSaving(true);
     try {
-      await addFirestoreProject({
+      const payload = {
         id: slug,
         slug,
         title,
@@ -203,7 +221,24 @@ export default function AdminPage() {
         applications: splitLines(projApplications),
         components: splitLines(projComponents),
         deliverables: splitLines(projDeliverables),
-      });
+      };
+      if (demoMode && !isFirebaseConfigured) {
+        setCustomProjects((prev) => [{ firestoreId: `demo-${Date.now()}`, ...payload }, ...prev]);
+        setProjTitle('');
+        setProjSlug('');
+        setProjCategory('');
+        setProjPrice('');
+        setProjImage('');
+        setProjDescription('');
+        setProjObjectives('');
+        setProjFeatures('');
+        setProjApplications('');
+        setProjComponents('');
+        setProjDeliverables('');
+        setStatusMsg(`Added project "${title}" to local preview (not saved to Firestore).`);
+        return;
+      }
+      await addFirestoreProject(payload);
       setProjTitle('');
       setProjSlug('');
       setProjCategory('');
@@ -227,6 +262,15 @@ export default function AdminPage() {
   async function handleDelete(colName, firestoreId) {
     setStatusMsg('');
     setSubmitError('');
+    if (demoMode && !isFirebaseConfigured) {
+      if (colName === 'components') {
+        setCustomComponents((prev) => prev.filter((item) => item.firestoreId !== firestoreId));
+      } else {
+        setCustomProjects((prev) => prev.filter((item) => item.firestoreId !== firestoreId));
+      }
+      setStatusMsg('Removed from local preview.');
+      return;
+    }
     try {
       await deleteFirestoreItem(colName, firestoreId);
       setStatusMsg('Item removed.');
@@ -235,6 +279,8 @@ export default function AdminPage() {
       setSubmitError(err?.message || 'Failed to delete item.');
     }
   }
+
+  const isSignedIn = Boolean(user) || (demoMode && !isFirebaseConfigured);
 
   return (
     <div className="min-h-[75vh] bg-surface py-12 sm:py-16">
@@ -249,16 +295,18 @@ export default function AdminPage() {
             </h1>
           </div>
 
-          {user && (
+          {isSignedIn && (
             <div className="flex items-center gap-3">
-              <span className="text-xs font-medium text-slate-600">{user.email}</span>
+              <span className="text-xs font-medium text-slate-600">
+                {user ? user.email : 'Local Preview Mode'}
+              </span>
               <button
                 type="button"
                 onClick={handleLogout}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-50"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                Sign out
+                {user ? 'Sign out' : 'Exit preview'}
               </button>
             </div>
           )}
@@ -287,7 +335,7 @@ export default function AdminPage() {
           <p className="mt-8 text-sm text-slate-600" role="status">
             Checking authentication…
           </p>
-        ) : !user ? (
+        ) : !isSignedIn ? (
           /* Admin Sign-In Form */
           <div className="mt-8 max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
             <div className="flex items-center gap-2.5 text-navy-900">
@@ -351,6 +399,16 @@ export default function AdminPage() {
               >
                 {isFirebaseConfigured ? 'Sign In to Admin Portal' : 'Configure Firebase First'}
               </button>
+
+              {!isFirebaseConfigured && (
+                <button
+                  type="button"
+                  onClick={() => setDemoMode(true)}
+                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 text-sm font-semibold text-navy-900 transition hover:border-electric-600 hover:bg-electric-50"
+                >
+                  Open Temporary Local Preview (UI Only)
+                </button>
+              )}
             </form>
           </div>
         ) : (
