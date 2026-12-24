@@ -11,8 +11,10 @@ export default function Layout({ children }) {
       >
         Skip to main content
       </a>
-      <Navbar />
-      <StoreBar />
+      <div className="sticky top-0 z-40">
+        <Navbar />
+        <StoreBar />
+      </div>
       <main id="main-content" className="flex-1">
         {children}
       </main>
