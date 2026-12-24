@@ -57,7 +57,7 @@ export function ShopProvider({ children }) {
       next,
       capped
         ? 'Maximum of ' + maxQuantity + ' per component.'
-        : catalogue.get(slug).name + ' added to enquiry cart',
+        : catalogue.get(slug).name + ' added to cart',
     );
   }
   function setQuantity(slug, quantity) {
@@ -101,11 +101,11 @@ export function ProductActions({ product }) {
         <button
           type="button"
           className="quote-button"
-          aria-label={'Add to enquiry cart: ' + name}
+          aria-label={'Add to cart: ' + name}
           onClick={() => add(slug)}
         >
           <ShoppingCart size={16} />
-          Add to enquiry
+          Add to cart
         </button>
       )}
       <button

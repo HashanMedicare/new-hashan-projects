@@ -39,7 +39,7 @@ try {
   await p.locator('header a[href="/products/mpu-9250"]').click();
   await click('Wishlist MPU 9250');
   await click('Compare MPU 9250');
-  await click('Add to enquiry cart: MPU 9250');
+  await click('Add to cart: MPU 9250');
   await p.goto('/wishlist');
   await p.locator('article').waitFor();
   await check();
@@ -49,7 +49,7 @@ try {
   await p.locator('tbody tr:first-child td:nth-child(4)').waitFor();
   await p.setViewportSize({ width: 360, height: 800 });
   await check();
-  await click('Add to enquiry cart: MPU 6050');
+  await click('Add to cart: MPU 6050');
   await p.goto('/cart');
   await click('Increase MPU 9250');
   await p.reload();
