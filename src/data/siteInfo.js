@@ -23,7 +23,7 @@ export const siteInfo = {
   email: 'hashanprojects@gmail.com',
   phoneDisplay: '+91 99 4243 1062',
   phoneHref: 'tel:+919942431062',
-  address: 'Lions Complex, Sankarankoil road, Rajapalayam - 626 117',
+  address: 'Lions Complex, Sankarankoil Road, Rajapalayam - 626 117',
   mapSearchUrl:
     'https://www.google.com/maps/search/?api=1&query=Lions+Complex,+Sankarankoil+road,+Rajapalayam+626117',
   catalogSnapshotDate: '22 Dec 2026',
@@ -147,7 +147,7 @@ export const verifiedPortfolioItems = [
     number: '01',
     title: 'Home Office Essentials',
     description:
-      'Discover the essential gadgets and accessories for a productive home office setup. From ergonomic keyboards to wireless mouse, we have everything you need to create a comfortable and efficient workspace.',
+      'Discover the essential gadgets and accessories for a productive home office setup. From ergonomic keyboards to wireless mice, we have everything you need to create a comfortable and efficient workspace.',
   },
   {
     number: '02',

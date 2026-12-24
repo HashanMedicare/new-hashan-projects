@@ -96,8 +96,8 @@ export default function AdminPage() {
       ]);
       setCustomComponents(comps);
       setCustomProjects(projs);
-    } catch {
-      // Surface only on explicit action if rules aren't set yet
+    } catch (err) {
+      setSubmitError(err?.message || 'Could not load Firestore items. Check Firestore rules.');
     }
   }
 

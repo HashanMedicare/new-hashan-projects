@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Search, SlidersHorizontal, PackageX, RotateCcw, X } from 'lucide-react';
 import useCatalog from '../hooks/useCatalog';
 import { siteInfo } from '../data/siteInfo';
@@ -7,9 +7,18 @@ import ProductCard from '../components/products/ProductCard';
 import ProductFilters, { SORT_OPTIONS } from '../components/products/ProductFilters';
 
 export default function ProductsPage() {
+  const [searchParams] = useSearchParams();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const closeFilters = useCallback(() => setMobileFiltersOpen(false), []);
   const filterTriggerRef = useRef(null);
+
+  const buildCategoryUrl = (slug) => {
+    const next = new URLSearchParams(searchParams);
+    if (!slug || slug === 'all') next.delete('category');
+    else next.set('category', slug);
+    const qs = next.toString();
+    return qs ? `/products?${qs}` : '/products';
+  };
 
   const {
     products,
@@ -111,7 +120,7 @@ export default function ProductsPage() {
           aria-label="Quick category filter"
         >
           <Link
-            to="/products"
+            to={buildCategoryUrl('all')}
             className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
               selectedCategory === 'all'
                 ? 'bg-navy-900 text-white shadow-xs'
@@ -125,7 +134,7 @@ export default function ProductsPage() {
             return (
               <Link
                 key={cat.slug}
-                to={`/products?category=${encodeURIComponent(cat.slug)}`}
+                to={buildCategoryUrl(cat.slug)}
                 className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   active
                     ? 'bg-navy-900 text-white shadow-xs'

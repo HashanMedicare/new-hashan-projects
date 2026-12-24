@@ -194,7 +194,8 @@ function EnquiryPage({ productSlug }) {
                 <div>
                   <p className="font-semibold">Send your enquiry by email</p>
                   <p className="mt-0.5 text-slate-700">
-                    This page prepares a draft. It cannot send messages directly. Email{' '}
+                    This form prepares an email draft for your mail app rather than sending directly
+                    from the website. Click &ldquo;Open Email Draft&rdquo; below, email{' '}
                     <a
                       href={draftUrl}
                       className="font-semibold underline"
