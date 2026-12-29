@@ -17,6 +17,7 @@ import { categories, products } from '../../data/products';
 import { siteInfo } from '../../data/siteInfo';
 import ProductCard from '../../components/products/ProductCard';
 import { money } from './store';
+import { apiUrl } from '../../lib/apiBase';
 
 export function StoreLinks() {
   const { wishlist, comparison, cart } = useShop();
@@ -288,9 +289,64 @@ function Quantity({ product, quantity }) {
 export function Cart() {
   const { cart, setQuantity } = useShop();
   const [notes, setNotes] = useState('');
+  const [customerName, setCustomerName] = useState('');
+  const [contact, setContact] = useState('');
+  const [orderBusy, setOrderBusy] = useState(false);
+  const [orderResult, setOrderResult] = useState(null);
+  const [orderError, setOrderError] = useState('');
+  const [idempotencyKey, setIdempotencyKey] = useState(() => `hp-ord-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
   const { lines, estimate, body, url, quantity } = quote(cart, notes);
+
+  async function handlePlaceOrder(e) {
+    e.preventDefault();
+    if (!customerName.trim() || !contact.trim() || !lines.length) {
+      setOrderError('Please enter your name and phone/email.');
+      return;
+    }
+    setOrderBusy(true);
+    setOrderError('');
+    try {
+      const res = await fetch(apiUrl('/api/orders'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          idempotencyKey,
+          customerName: customerName.trim(),
+          contact: contact.trim(),
+          notes: notes.trim(),
+          items: lines.map((l) => ({ slug: l.product.slug, quantity: l.quantity })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Unable to place order.');
+      setOrderResult(data.order);
+      for (const l of lines) setQuantity(l.product.slug, 0);
+      setIdempotencyKey(`hp-ord-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+    } catch (err) {
+      setOrderError(err.message || 'Order failed.');
+    } finally {
+      setOrderBusy(false);
+    }
+  }
+
   return (
-    <Frame title="Enquiry cart" empty={!lines.length && 'Add components to request one combined quote.'}>
+    <Frame
+      title="Enquiry cart"
+      empty={
+        !lines.length &&
+        (orderResult ? (
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-emerald-900">
+            <p className="text-base font-bold">Order confirmed &amp; central stock updated</p>
+            <p className="mt-1 text-sm">
+              Order ID: <strong>{orderResult._id}</strong> · Reference:{' '}
+              <code>{orderResult.idempotencyKey}</code>
+            </p>
+          </div>
+        ) : (
+          'Add components to request one combined quote or place an order.'
+        ))
+      }
+    >
       <div className="grid items-start gap-6 lg:grid-cols-[1.7fr_1fr]">
         <section
           aria-label="Selected components"
@@ -368,6 +424,38 @@ export function Cart() {
           <Link to="/projects/custom?from=cart" className="project-link w-full">
             Use parts in a custom project →
           </Link>
+
+          <form onSubmit={handlePlaceOrder} className="space-y-3 border-t border-slate-200 pt-4">
+            <h3 className="text-sm font-bold text-slate-900">Confirm Order (Live Inventory)</h3>
+            <input
+              type="text"
+              required
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+              placeholder="Your full name"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+            <input
+              type="text"
+              required
+              value={contact}
+              onChange={(e) => setContact(e.target.value)}
+              placeholder="Phone or email"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+            {orderError && (
+              <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                {orderError}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={orderBusy}
+              className="project-btn w-full disabled:opacity-50"
+            >
+              {orderBusy ? 'Validating stock…' : 'Place Order & Reserve Stock'}
+            </button>
+          </form>
         </aside>
       </div>
     </Frame>
