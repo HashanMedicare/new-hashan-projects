@@ -142,7 +142,7 @@ test('1 & 2 & 3 & 4. Adding/updating product in central inventory syncs stock, p
   });
 
   assert.equal(created.action, 'created');
-  assert.equal(created.publishStatus, 'pending_review');
+  assert.equal(created.publishStatus, 'published');
 
   let stored = await db.collection('products').findOne({ externalCode: '8901234567890' });
   assert.equal(stored.stockQty, 18);

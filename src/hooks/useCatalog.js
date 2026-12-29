@@ -19,24 +19,27 @@ export default function useCatalog() {
   }
 
   const baseList = selectProducts(filters).map(p => mergeLiveProduct(p, liveMap, liveStatus))
-  const extraUsed = []
+  const extraLive = []
   if (liveMap) {
     const baseSlugs = new Set(baseProducts.map(p => p.slug))
     const needle = filters.query.toLowerCase().replace(/[\s-]+/g, '')
     for (const [slug, lp] of liveMap.entries()) {
-      if (baseSlugs.has(slug) || !lp.isSecondHand || lp.publishStatus === 'pending_review') continue
+      if (baseSlugs.has(slug) || lp.publishStatus === 'pending_review') continue
       const merged = mergeLiveProduct(lp, liveMap, liveStatus)
+      const pPrice = Number(merged.effectivePrice ?? merged.price ?? 0)
       if (
         (filters.selectedCategory === 'all' || (merged.categories || []).includes(filters.selectedCategory)) &&
         (!filters.stockOnly || merged.isInStock) &&
+        pPrice >= filters.priceRange[0] &&
+        pPrice <= filters.priceRange[1] &&
         (!needle || String(merged.name || '').toLowerCase().replace(/[\s-]+/g, '').includes(needle))
       ) {
-        extraUsed.push(merged)
+        extraLive.push(merged)
       }
     }
   }
 
-  const combined = [...extraUsed, ...baseList].filter(p => {
+  const combined = [...baseList, ...extraLive].filter(p => {
     if (conditionFilter === 'new') return !p.isSecondHand
     if (conditionFilter === 'second-hand') return Boolean(p.isSecondHand)
     return true

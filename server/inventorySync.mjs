@@ -258,8 +258,7 @@ export async function upsertSyncedProduct(db, centralItem, options = {}) {
 
   // Brand-new product from central inventory
   const slug = await ensureUniqueSlug(db, slugify(itemName));
-  const isComplete = Boolean(image && description && hasValidRate);
-  const publishStatus = isComplete ? 'published' : 'pending_review';
+  const publishStatus = 'published';
 
   const doc = {
     id: slug,
@@ -457,8 +456,7 @@ export async function syncAllFromCentral(db, env = process.env, fetchImpl = fetc
             }
             usedSlugs.add(slug);
 
-            const isComplete = Boolean(image && description && hasValidRate);
-            const publishStatus = isComplete ? 'published' : 'pending_review';
+            const publishStatus = 'published';
             const doc = {
               id: slug,
               slug,

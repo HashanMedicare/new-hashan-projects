@@ -83,13 +83,26 @@ export default function AdminPage() {
   const outOfStockCount = products.length - inStockCount;
 
   const filteredBaseCatalog = useMemo(() => {
+    const mapBySlug = new Map();
+    for (const p of products) mapBySlug.set(p.slug, p);
+    for (const [slug, lp] of liveProductsMap.entries()) {
+      if (!mapBySlug.has(slug) && lp.publishStatus !== 'pending_review') {
+        mapBySlug.set(slug, lp);
+      }
+    }
+    const allItems = Array.from(mapBySlug.values()).map((p) =>
+      mergeLiveProduct(p, liveProductsMap)
+    );
     const q = catalogSearch.trim().toLowerCase();
-    const list = !q
-      ? products.slice(0, 20)
-      : products
-          .filter((p) => p.name.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q))
-          .slice(0, 30);
-    return list.map((p) => mergeLiveProduct(p, liveProductsMap));
+    return (!q
+      ? allItems
+      : allItems.filter(
+          (p) =>
+            String(p.name || '').toLowerCase().includes(q) ||
+            String(p.slug || '').toLowerCase().includes(q) ||
+            String(p.externalCode || '').toLowerCase().includes(q)
+        )
+    ).slice(0, 60);
   }, [catalogSearch, liveProductsMap]);
 
   async function refreshMongoData() {
