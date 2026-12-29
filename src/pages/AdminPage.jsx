@@ -1,18 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import {
   AlertCircle,
+  BarChart3,
   Boxes,
   CheckCircle2,
   Cpu,
+  ExternalLink,
+  Layers,
   Lock,
   LogOut,
   Plus,
+  Search,
+  Settings,
   ShieldAlert,
   Trash2,
 } from 'lucide-react';
 import { getFirebaseAuth, isFirebaseConfigured } from '../lib/firebase';
-import { categories } from '../data/products';
+import { categories, products } from '../data/products';
+import { siteInfo } from '../data/siteInfo';
 import {
   addFirestoreComponent,
   addFirestoreProject,
@@ -43,9 +50,10 @@ export default function AdminPage() {
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
 
-  const [activeTab, setActiveTab] = useState('components');
+  const [activeTab, setActiveTab] = useState('overview');
   const [customComponents, setCustomComponents] = useState([]);
   const [customProjects, setCustomProjects] = useState([]);
+  const [catalogSearch, setCatalogSearch] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
   const [submitError, setSubmitError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -72,6 +80,17 @@ export default function AdminPage() {
   const [projApplications, setProjApplications] = useState('');
   const [projComponents, setProjComponents] = useState('');
   const [projDeliverables, setProjDeliverables] = useState('');
+
+  const inStockCount = useMemo(() => products.filter((p) => p.isInStock).length, []);
+  const outOfStockCount = products.length - inStockCount;
+
+  const filteredBaseCatalog = useMemo(() => {
+    const q = catalogSearch.trim().toLowerCase();
+    if (!q) return products.slice(0, 20);
+    return products
+      .filter((p) => p.name.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q))
+      .slice(0, 30);
+  }, [catalogSearch]);
 
   useEffect(() => {
     if (!isFirebaseConfigured) return;
@@ -283,12 +302,12 @@ export default function AdminPage() {
   const isSignedIn = Boolean(user) || (demoMode && !isFirebaseConfigured);
 
   return (
-    <div className="min-h-[75vh] bg-surface py-12 sm:py-16">
-      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+    <div className="min-h-[75vh] bg-surface py-10 sm:py-14">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider text-electric-700">
-              Admin Portal
+              Admin Dashboard
             </span>
             <h1 className="mt-1 font-display text-3xl font-bold text-navy-900">
               Catalog &amp; Project Manager
@@ -296,9 +315,15 @@ export default function AdminPage() {
           </div>
 
           {isSignedIn && (
-            <div className="flex items-center gap-3">
-              <span className="text-xs font-medium text-slate-600">
-                {user ? user.email : 'Local Preview Mode'}
+            <div className="flex flex-wrap items-center gap-3">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                  user
+                    ? 'bg-teal-50 text-teal-800 ring-1 ring-teal-600/20'
+                    : 'bg-amber-50 text-amber-900 ring-1 ring-amber-300'
+                }`}
+              >
+                {user ? `Signed in: ${user.email}` : 'Local Preview Mode'}
               </span>
               <button
                 type="button"
@@ -321,11 +346,12 @@ export default function AdminPage() {
             <div>
               <p className="font-semibold">Firebase is not configured yet</p>
               <p className="mt-1 text-amber-900">
-                Add your Firebase Web App credentials (<code className="rounded bg-amber-100 px-1 py-0.5 text-xs">VITE_FIREBASE_*</code>) to{' '}
+                Add your Firebase Web App credentials (
+                <code className="rounded bg-amber-100 px-1 py-0.5 text-xs">VITE_FIREBASE_*</code>) to{' '}
                 <code className="rounded bg-amber-100 px-1 py-0.5 text-xs">.env.local</code>, enable
                 Email/Password Authentication in Firebase Console, and deploy{' '}
                 <code className="rounded bg-amber-100 px-1 py-0.5 text-xs">firestore.rules</code>{' '}
-                before signing in to add components and projects.
+                to persist changes to Firestore.
               </p>
             </div>
           </div>
@@ -397,7 +423,7 @@ export default function AdminPage() {
                 disabled={!isFirebaseConfigured}
                 className="w-full rounded-xl bg-electric-600 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-electric-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
               >
-                {isFirebaseConfigured ? 'Sign In to Admin Portal' : 'Configure Firebase First'}
+                {isFirebaseConfigured ? 'Sign In to Admin Dashboard' : 'Configure Firebase First'}
               </button>
 
               {!isFirebaseConfigured && (
@@ -412,38 +438,83 @@ export default function AdminPage() {
             </form>
           </div>
         ) : (
-          /* Authenticated Admin Dashboard */
-          <div className="mt-8">
+          /* Authenticated / Preview Admin Dashboard */
+          <div className="mt-8 space-y-6">
+            {/* KPI Summary Cards */}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Catalog Components
+                </p>
+                <p className="mt-2 font-display text-2xl font-bold text-navy-900">
+                  {products.length + customComponents.length}
+                </p>
+                <p className="mt-1 text-xs text-slate-600">
+                  {products.length} static + {customComponents.length} added
+                </p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Stock Snapshot
+                </p>
+                <p className="mt-2 font-display text-2xl font-bold text-teal-700">
+                  {inStockCount} In Stock
+                </p>
+                <p className="mt-1 text-xs text-slate-600">{outOfStockCount} out of stock</p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Ready-Made Projects
+                </p>
+                <p className="mt-2 font-display text-2xl font-bold text-navy-900">
+                  {customProjects.length}
+                </p>
+                <p className="mt-1 text-xs text-slate-600">
+                  {user ? 'Stored in Firestore' : 'Local preview only'}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Departments
+                </p>
+                <p className="mt-2 font-display text-2xl font-bold text-navy-900">
+                  {categories.length}
+                </p>
+                <p className="mt-1 text-xs text-slate-600">Snapshot {siteInfo.catalogSnapshotDate}</p>
+              </div>
+            </div>
+
+            {/* Dashboard Tabs */}
             <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-4">
-              <button
-                type="button"
-                onClick={() => setActiveTab('components')}
-                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
-                  activeTab === 'components'
-                    ? 'bg-navy-900 text-white'
-                    : 'border border-slate-200 bg-white text-slate-700 hover:border-electric-600'
-                }`}
-              >
-                <Cpu className="h-4 w-4" aria-hidden="true" />
-                Add Component
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('projects')}
-                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
-                  activeTab === 'projects'
-                    ? 'bg-navy-900 text-white'
-                    : 'border border-slate-200 bg-white text-slate-700 hover:border-electric-600'
-                }`}
-              >
-                <Boxes className="h-4 w-4" aria-hidden="true" />
-                Add Ready-Made Project
-              </button>
+              {[
+                { id: 'overview', label: 'Overview', icon: BarChart3 },
+                { id: 'components', label: 'Components', icon: Cpu },
+                { id: 'projects', label: 'Ready-Made Projects', icon: Boxes },
+                { id: 'settings', label: 'Integrations & Status', icon: Settings },
+              ].map((tab) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                      active
+                        ? 'bg-navy-900 text-white'
+                        : 'border border-slate-200 bg-white text-slate-700 hover:border-electric-600'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                    {tab.label}
+                  </button>
+                );
+              })}
             </div>
 
             {statusMsg && (
               <div
-                className="mt-4 flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 p-3.5 text-sm text-teal-900"
+                className="flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 p-3.5 text-sm text-teal-900"
                 role="status"
               >
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-700" aria-hidden="true" />
@@ -453,7 +524,7 @@ export default function AdminPage() {
 
             {submitError && (
               <div
-                className="mt-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-900"
+                className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-900"
                 role="alert"
               >
                 <AlertCircle className="h-4 w-4 shrink-0 text-rose-700" aria-hidden="true" />
@@ -461,131 +532,254 @@ export default function AdminPage() {
               </div>
             )}
 
-            {activeTab === 'components' ? (
-              <div className="mt-6 grid gap-8 lg:grid-cols-12">
-                <form
-                  onSubmit={handleAddComponent}
-                  className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-7"
-                >
-                  <h2 className="font-display text-lg font-bold text-navy-900">New Component</h2>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="block text-sm font-medium text-navy-900">
-                      Component Name *
-                      <input
-                        required
-                        value={compName}
-                        onChange={(e) => setCompName(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm"
-                      />
-                    </label>
-                    <label className="block text-sm font-medium text-navy-900">
-                      URL Slug (optional)
-                      <input
-                        value={compSlug}
-                        onChange={(e) => setCompSlug(e.target.value)}
-                        placeholder={slugify(compName) || 'auto-generated'}
-                        className="mt-1 w-full rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm"
-                      />
-                    </label>
+            {activeTab === 'overview' && (
+              <div className="grid gap-6 lg:grid-cols-12">
+                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-7">
+                  <div className="flex items-center gap-2 text-navy-900">
+                    <Layers className="h-5 w-5 text-electric-600" aria-hidden="true" />
+                    <h2 className="font-display text-lg font-bold">Category Breakdown</h2>
                   </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="block text-sm font-medium text-navy-900">
-                      Category
-                      <select
-                        value={compCategory}
-                        onChange={(e) => setCompCategory(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm"
-                      >
-                        {categories.map((c) => (
-                          <option key={c.slug} value={c.slug}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="block text-sm font-medium text-navy-900">
-                      Price (INR)
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={compPrice}
-                        onChange={(e) => setCompPrice(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm"
-                      />
-                    </label>
-                  </div>
-                  <label className="block text-sm font-medium text-navy-900">
-                    Image URL (optional)
-                    <input
-                      type="url"
-                      value={compImage}
-                      onChange={(e) => setCompImage(e.target.value)}
-                      placeholder="https://..."
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm"
-                    />
-                  </label>
-                  <label className="block text-sm font-medium text-navy-900">
-                    Description (optional)
-                    <textarea
-                      rows={3}
-                      value={compDescription}
-                      onChange={(e) => setCompDescription(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm"
-                    />
-                  </label>
-                  <label className="flex items-center gap-2 text-sm font-medium text-navy-900">
-                    <input
-                      type="checkbox"
-                      checked={compInStock}
-                      onChange={(e) => setCompInStock(e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 text-electric-600"
-                    />
-                    In Stock
-                  </label>
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="inline-flex items-center gap-2 rounded-xl bg-electric-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-electric-700 disabled:opacity-60"
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    {saving ? 'Saving…' : 'Save Component'}
-                  </button>
-                </form>
-
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-5">
-                  <h2 className="font-display text-lg font-bold text-navy-900">
-                    Firestore Components ({customComponents.length})
-                  </h2>
-                  {customComponents.length === 0 ? (
-                    <p className="mt-3 text-sm text-slate-600">No components added via Admin yet.</p>
-                  ) : (
-                    <ul className="mt-4 divide-y divide-slate-100">
-                      {customComponents.map((item) => (
-                        <li key={item.firestoreId} className="flex items-center justify-between gap-2 py-2.5 text-sm">
-                          <div>
-                            <p className="font-semibold text-navy-900">{item.name}</p>
-                            <p className="text-xs text-slate-500">
-                              {item.formattedPrice || 'Price on enquiry'} &middot;{' '}
-                              {item.isInStock ? 'In Stock' : 'Out of Stock'}
-                            </p>
+                  <ul className="mt-4 space-y-3">
+                    {categories.map((cat) => {
+                      const pct = Math.round((cat.count / products.length) * 100);
+                      return (
+                        <li key={cat.slug}>
+                          <div className="flex justify-between text-xs font-medium text-slate-700">
+                            <span>{cat.name}</span>
+                            <span className="font-semibold text-navy-900">{cat.count}</span>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete('components', item.firestoreId)}
-                            aria-label={`Delete ${item.name}`}
-                            className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700"
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </button>
+                          <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
+                            <div
+                              className="h-full rounded-full bg-electric-600"
+                              style={{ width: `${Math.max(pct, cat.count ? 4 : 0)}%` }}
+                            />
+                          </div>
                         </li>
-                      ))}
-                    </ul>
-                  )}
+                      );
+                    })}
+                  </ul>
+                </div>
+
+                <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-5">
+                  <h2 className="font-display text-lg font-bold text-navy-900">Quick Actions</h2>
+                  <div className="grid gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('components')}
+                      className="flex items-center justify-between rounded-xl border border-slate-200 bg-surface px-4 py-3 text-left text-sm font-semibold text-navy-900 hover:border-electric-600"
+                    >
+                      <span>+ Add New Component</span>
+                      <Cpu className="h-4 w-4 text-electric-600" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('projects')}
+                      className="flex items-center justify-between rounded-xl border border-slate-200 bg-surface px-4 py-3 text-left text-sm font-semibold text-navy-900 hover:border-electric-600"
+                    >
+                      <span>+ Add Ready-Made Project</span>
+                      <Boxes className="h-4 w-4 text-teal-600" aria-hidden="true" />
+                    </button>
+                    <Link
+                      to="/products"
+                      className="flex items-center justify-between rounded-xl border border-slate-200 bg-surface px-4 py-3 text-sm font-semibold text-navy-900 hover:border-electric-600"
+                    >
+                      <span>View Live Storefront</span>
+                      <ExternalLink className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                    </Link>
+                  </div>
                 </div>
               </div>
-            ) : (
-              <div className="mt-6 grid gap-8 lg:grid-cols-12">
+            )}
+
+            {activeTab === 'components' && (
+              <div className="space-y-8">
+                <div className="grid gap-8 lg:grid-cols-12">
+                  <form
+                    onSubmit={handleAddComponent}
+                    className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-7"
+                  >
+                    <h2 className="font-display text-lg font-bold text-navy-900">New Component</h2>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="block text-sm font-medium text-navy-900">
+                        Component Name *
+                        <input
+                          required
+                          value={compName}
+                          onChange={(e) => setCompName(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm"
+                        />
+                      </label>
+                      <label className="block text-sm font-medium text-navy-900">
+                        URL Slug (optional)
+                        <input
+                          value={compSlug}
+                          onChange={(e) => setCompSlug(e.target.value)}
+                          placeholder={slugify(compName) || 'auto-generated'}
+                          className="mt-1 w-full rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm"
+                        />
+                      </label>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="block text-sm font-medium text-navy-900">
+                        Category
+                        <select
+                          value={compCategory}
+                          onChange={(e) => setCompCategory(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm"
+                        >
+                          {categories.map((c) => (
+                            <option key={c.slug} value={c.slug}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="block text-sm font-medium text-navy-900">
+                        Price (INR)
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={compPrice}
+                          onChange={(e) => setCompPrice(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm"
+                        />
+                      </label>
+                    </div>
+                    <label className="block text-sm font-medium text-navy-900">
+                      Image URL (optional)
+                      <input
+                        type="url"
+                        value={compImage}
+                        onChange={(e) => setCompImage(e.target.value)}
+                        placeholder="https://..."
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm"
+                      />
+                    </label>
+                    <label className="block text-sm font-medium text-navy-900">
+                      Description (optional)
+                      <textarea
+                        rows={3}
+                        value={compDescription}
+                        onChange={(e) => setCompDescription(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm"
+                      />
+                    </label>
+                    <label className="flex items-center gap-2 text-sm font-medium text-navy-900">
+                      <input
+                        type="checkbox"
+                        checked={compInStock}
+                        onChange={(e) => setCompInStock(e.target.checked)}
+                        className="h-4 w-4 rounded border-slate-300 text-electric-600"
+                      />
+                      In Stock
+                    </label>
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="inline-flex items-center gap-2 rounded-xl bg-electric-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-electric-700 disabled:opacity-60"
+                    >
+                      <Plus className="h-4 w-4" aria-hidden="true" />
+                      {saving ? 'Saving…' : 'Save Component'}
+                    </button>
+                  </form>
+
+                  <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-5">
+                    <h2 className="font-display text-lg font-bold text-navy-900">
+                      Added Components ({customComponents.length})
+                    </h2>
+                    {customComponents.length === 0 ? (
+                      <p className="mt-3 text-sm text-slate-600">
+                        No components added via Admin yet.
+                      </p>
+                    ) : (
+                      <ul className="mt-4 divide-y divide-slate-100">
+                        {customComponents.map((item) => (
+                          <li
+                            key={item.firestoreId}
+                            className="flex items-center justify-between gap-2 py-2.5 text-sm"
+                          >
+                            <div>
+                              <p className="font-semibold text-navy-900">{item.name}</p>
+                              <p className="text-xs text-slate-500">
+                                {item.formattedPrice || 'Price on enquiry'} &middot;{' '}
+                                {item.isInStock ? 'In Stock' : 'Out of Stock'}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete('components', item.firestoreId)}
+                              aria-label={`Delete ${item.name}`}
+                              className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+
+                {/* Static Base Catalog Inspector */}
+                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="font-display text-lg font-bold text-navy-900">
+                      Existing Catalog ({products.length} items)
+                    </h2>
+                    <div className="relative w-full sm:w-64">
+                      <Search
+                        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="search"
+                        value={catalogSearch}
+                        onChange={(e) => setCatalogSearch(e.target.value)}
+                        placeholder="Filter catalog..."
+                        aria-label="Filter existing catalog"
+                        className="w-full rounded-xl border border-slate-200 bg-surface py-2 pl-9 pr-3 text-sm"
+                      />
+                    </div>
+                  </div>
+                  <div className="mt-4 overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                        <tr>
+                          <th className="py-2 pr-4">Name</th>
+                          <th className="py-2 pr-4">Price</th>
+                          <th className="py-2 pr-4">Stock</th>
+                          <th className="py-2">Slug</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredBaseCatalog.map((item) => (
+                          <tr key={item.slug}>
+                            <td className="py-2.5 pr-4 font-medium text-navy-900">{item.name}</td>
+                            <td className="py-2.5 pr-4 tabular-nums">{item.formattedPrice}</td>
+                            <td className="py-2.5 pr-4">
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                                  item.isInStock
+                                    ? 'bg-teal-50 text-teal-800'
+                                    : 'bg-slate-100 text-slate-600'
+                                }`}
+                              >
+                                {item.isInStock ? 'In Stock' : 'Out of Stock'}
+                              </span>
+                            </td>
+                            <td className="py-2.5 text-xs text-slate-500">{item.slug}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'projects' && (
+              <div className="grid gap-8 lg:grid-cols-12">
                 <form
                   onSubmit={handleAddProject}
                   className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-7"
@@ -720,14 +914,17 @@ export default function AdminPage() {
 
                 <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-5">
                   <h2 className="font-display text-lg font-bold text-navy-900">
-                    Firestore Projects ({customProjects.length})
+                    Added Projects ({customProjects.length})
                   </h2>
                   {customProjects.length === 0 ? (
                     <p className="mt-3 text-sm text-slate-600">No projects added via Admin yet.</p>
                   ) : (
                     <ul className="mt-4 divide-y divide-slate-100">
                       {customProjects.map((item) => (
-                        <li key={item.firestoreId} className="flex items-center justify-between gap-2 py-2.5 text-sm">
+                        <li
+                          key={item.firestoreId}
+                          className="flex items-center justify-between gap-2 py-2.5 text-sm"
+                        >
                           <div>
                             <p className="font-semibold text-navy-900">{item.title}</p>
                             <p className="text-xs text-slate-500">
@@ -748,6 +945,55 @@ export default function AdminPage() {
                     </ul>
                   )}
                 </div>
+              </div>
+            )}
+
+            {activeTab === 'settings' && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+                <h2 className="font-display text-lg font-bold text-navy-900">
+                  Integrations &amp; Configuration Status
+                </h2>
+                <ul className="mt-4 divide-y divide-slate-100 text-sm">
+                  <li className="flex flex-wrap items-center justify-between gap-2 py-3">
+                    <div>
+                      <p className="font-semibold text-navy-900">Firebase Auth &amp; Firestore</p>
+                      <p className="text-xs text-slate-600">
+                        Configured via VITE_FIREBASE_* keys in .env.local
+                      </p>
+                    </div>
+                    <span
+                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                        isFirebaseConfigured
+                          ? 'bg-teal-50 text-teal-800'
+                          : 'bg-amber-50 text-amber-900'
+                      }`}
+                    >
+                      {isFirebaseConfigured ? 'Configured' : 'Awaiting credentials'}
+                    </span>
+                  </li>
+                  <li className="flex flex-wrap items-center justify-between gap-2 py-3">
+                    <div>
+                      <p className="font-semibold text-navy-900">Payment Gateway</p>
+                      <p className="text-xs text-slate-600">
+                        Razorpay / Cashfree server-side order verification
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                      Not connected
+                    </span>
+                  </li>
+                  <li className="flex flex-wrap items-center justify-between gap-2 py-3">
+                    <div>
+                      <p className="font-semibold text-navy-900">AI Component Suggestions</p>
+                      <p className="text-xs text-slate-600">
+                        Server-only AI_ENDPOINT, AI_API_KEY, AI_MODEL for /api/suggestions
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                      Optional / server-configured
+                    </span>
+                  </li>
+                </ul>
               </div>
             )}
           </div>
