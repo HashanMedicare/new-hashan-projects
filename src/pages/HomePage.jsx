@@ -6,7 +6,7 @@ import { products } from '../data/products';
 import ProductCard from '../components/products/ProductCard';
 import Showcase from '../components/Showcase';
 import { apiUrl } from '../lib/apiBase';
-import { mergeLiveProduct, useLiveCatalogState } from '../services/liveCatalog';
+import { isProductAvailableFirst, mergeLiveProduct, sortWithUnavailableLast, useLiveCatalogState } from '../services/liveCatalog';
 
 export default function HomePage() {
   const [projectCategories, setProjectCategories] = useState([]);
@@ -23,14 +23,17 @@ export default function HomePage() {
   const activeSale = liveSale?.status === 'active' ? liveSale : null;
   const liveValues = liveMap ? Array.from(liveMap.values()) : [];
   const saleItems = activeSale
-    ? liveValues.filter((p) => p.onSale).map((p) => mergeLiveProduct(p, liveMap, liveStatus)).slice(0, 8)
+    ? sortWithUnavailableLast(
+        liveValues.filter((p) => p.onSale).map((p) => mergeLiveProduct(p, liveMap, liveStatus))
+      ).slice(0, 8)
     : [];
-  const secondHandItems = liveValues
-    .filter((p) => p.isSecondHand && p.publishStatus !== 'pending_review')
-    .map((p) => mergeLiveProduct(p, liveMap, liveStatus))
-    .slice(0, 4);
+  const secondHandItems = sortWithUnavailableLast(
+    liveValues
+      .filter((p) => p.isSecondHand && p.publishStatus !== 'pending_review')
+      .map((p) => mergeLiveProduct(p, liveMap, liveStatus))
+  ).slice(0, 4);
   const liveProducts = products.map((product) => mergeLiveProduct(product, liveMap, liveStatus));
-  const inStock = liveProducts.filter((product) => product.isInStock);
+  const inStock = liveProducts.filter((product) => isProductAvailableFirst(product));
   const featuredProducts = inStock.slice(0, 8);
   const sensorHighlights = inStock
     .filter((p) => !featuredProducts.includes(p) && p.categories?.includes('sensors'))

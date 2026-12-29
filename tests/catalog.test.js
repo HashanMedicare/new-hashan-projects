@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { categories, products } from '../src/data/products.js'
-import { readFilters, selectProducts, maxPrice } from '../src/services/catalog.js'
+import { readFilters, selectProducts, maxPrice, getSortComparator } from '../src/services/catalog.js'
+import { sortWithUnavailableLast } from '../src/services/liveCatalog.js'
 import { siteInfo } from '../src/data/siteInfo.js'
 
 const search = query => selectProducts(readFilters(new URLSearchParams(query)))
@@ -58,4 +59,26 @@ test('verified contact details', () => {
   assert.equal(siteInfo.email, 'hashanprojects@gmail.com')
   assert.equal(siteInfo.phoneHref, 'tel:+919942431062')
   assert.match(siteInfo.address, /Rajapalayam - 626 117/)
+})
+
+test('sortWithUnavailableLast moves out-of-stock and stock-unavailable products to the end', () => {
+  const sample = [
+    { slug: 'oos', price: 50, isInStock: false, stockQty: 0, liveStatus: 'live', liveStockVerified: true },
+    { slug: 'unverified', price: 30, isInStock: true, liveStatus: 'live', liveStockVerified: false },
+    { slug: 'avail-expensive', price: 500, isInStock: true, stockQty: 12, liveStatus: 'live', liveStockVerified: true },
+    { slug: 'offline', price: 20, isInStock: true, liveStatus: 'unavailable', liveStockVerified: false },
+    { slug: 'avail-cheap', price: 100, isInStock: true, stockQty: 4, liveStatus: 'live', liveStockVerified: true },
+  ]
+
+  const defaultOrder = sortWithUnavailableLast(sample)
+  assert.deepEqual(
+    defaultOrder.map((p) => p.slug),
+    ['avail-expensive', 'avail-cheap', 'oos', 'unverified', 'offline']
+  )
+
+  const priceAscOrder = sortWithUnavailableLast(sample, getSortComparator('price-asc'))
+  assert.deepEqual(
+    priceAscOrder.map((p) => p.slug),
+    ['avail-cheap', 'avail-expensive', 'offline', 'unverified', 'oos']
+  )
 })

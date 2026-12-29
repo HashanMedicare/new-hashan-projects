@@ -117,6 +117,22 @@ export function getStockBadgeInfo(product) {
   };
 }
 
+export function isProductAvailableFirst(product) {
+  const { tone } = getStockBadgeInfo(product);
+  return tone === 'in_stock' || tone === 'loading';
+}
+
+export function sortWithUnavailableLast(list, compareFn = null) {
+  const items = [...list];
+  items.sort((a, b) => {
+    const aAvail = isProductAvailableFirst(a) ? 0 : 1;
+    const bAvail = isProductAvailableFirst(b) ? 0 : 1;
+    if (aAvail !== bAvail) return aAvail - bAvail;
+    return compareFn ? compareFn(a, b) : 0;
+  });
+  return items;
+}
+
 export function getMergedCatalogList(baseProducts, liveMap, liveStatus = 'live') {
   if (!liveMap || liveMap.size === 0) return baseProducts;
   const seen = new Set(baseProducts.map((p) => p.slug));

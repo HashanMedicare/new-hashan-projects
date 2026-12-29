@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Recycle, Search } from 'lucide-react';
 import { apiUrl } from '../lib/apiBase';
-import { mergeLiveProduct, useLiveCatalogState } from '../services/liveCatalog';
+import { mergeLiveProduct, sortWithUnavailableLast, useLiveCatalogState } from '../services/liveCatalog';
 import ProductCard from '../components/products/ProductCard';
 
 const CONDITIONS = ['all', 'Used – Like New', 'Used – Good', 'Used – Fair'];
@@ -32,13 +32,15 @@ export default function SecondHandPage() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return items
-      .map((item) => mergeLiveProduct(item, liveMap, liveStatus))
-      .filter((item) => {
-        if (condition !== 'all' && item.condition !== condition) return false;
-        if (q && !String(item.name || '').toLowerCase().includes(q)) return false;
-        return true;
-      });
+    return sortWithUnavailableLast(
+      items
+        .map((item) => mergeLiveProduct(item, liveMap, liveStatus))
+        .filter((item) => {
+          if (condition !== 'all' && item.condition !== condition) return false;
+          if (q && !String(item.name || '').toLowerCase().includes(q)) return false;
+          return true;
+        })
+    );
   }, [items, liveMap, liveStatus, condition, query]);
 
   return (

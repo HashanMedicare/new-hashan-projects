@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Boxes, Cpu, Search, Sparkles } from 'lucide-react';
 import { apiUrl } from '../lib/apiBase';
-import { mergeLiveProduct, useLiveCatalogState } from '../services/liveCatalog';
+import { mergeLiveProduct, sortWithUnavailableLast, useLiveCatalogState } from '../services/liveCatalog';
 import ProductCard from '../components/products/ProductCard';
 
 export default function ProjectCategoryPage() {
@@ -79,14 +79,15 @@ export default function ProjectCategoryPage() {
       return true;
     });
 
+    let compareFn = null;
     if (sortBy === 'price-asc') {
-      list = [...list].sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
+      compareFn = (a, b) => (a.price ?? Infinity) - (b.price ?? Infinity);
     } else if (sortBy === 'price-desc') {
-      list = [...list].sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
+      compareFn = (a, b) => (b.price ?? -1) - (a.price ?? -1);
     } else if (sortBy === 'name-asc') {
-      list = [...list].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+      compareFn = (a, b) => String(a.name).localeCompare(String(b.name));
     }
-    return list;
+    return sortWithUnavailableLast(list, compareFn);
   }, [mergedProducts, selectedSub, stockOnly, query, sortBy, slug]);
 
   if (loading) {

@@ -9,6 +9,10 @@ const sorts = new Map([
   ['name-desc', (a, b) => collator.compare(b.name, a.name)],
 ])
 
+export function getSortComparator(sortBy) {
+  return sorts.get(sortBy) || null
+}
+
 function bound(value, fallback) {
   return /^\d+(\.\d+)?$/.test(value) ? Math.min(maxPrice, Number(value)) : fallback
 }

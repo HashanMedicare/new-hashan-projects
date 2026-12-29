@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { categories, products as baseProducts } from '../data/products.js'
-import { maxPrice, readFilters, selectProducts } from '../services/catalog.js'
-import { getLiveCategoryList, getMergedCatalogList, mergeLiveProduct, useLiveCatalogState } from '../services/liveCatalog.js'
+import { getSortComparator, maxPrice, readFilters, selectProducts } from '../services/catalog.js'
+import { getLiveCategoryList, getMergedCatalogList, mergeLiveProduct, sortWithUnavailableLast, useLiveCatalogState } from '../services/liveCatalog.js'
 
 export default function useCatalog() {
   const [params, setParams] = useSearchParams()
@@ -39,11 +39,14 @@ export default function useCatalog() {
     }
   }
 
-  const combined = [...baseList, ...extraLive].filter(p => {
-    if (conditionFilter === 'new') return !p.isSecondHand
-    if (conditionFilter === 'second-hand') return Boolean(p.isSecondHand)
-    return true
-  })
+  const combined = sortWithUnavailableLast(
+    [...baseList, ...extraLive].filter(p => {
+      if (conditionFilter === 'new') return !p.isSecondHand
+      if (conditionFilter === 'second-hand') return Boolean(p.isSecondHand)
+      return true
+    }),
+    getSortComparator(filters.sortBy)
+  )
 
   const mergedAll = getMergedCatalogList(baseProducts, liveMap, liveStatus)
   const liveCategories = getLiveCategoryList(categories, mergedAll)
