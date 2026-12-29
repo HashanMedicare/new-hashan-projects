@@ -489,6 +489,11 @@ export function Cart() {
                     >
                       {stockBadge.label}
                     </p>
+                    {p.liveStockVerified && p.isInStock && q > p.stockQty && (
+                      <p className="mt-0.5 text-xs font-semibold text-rose-700">
+                        Only {p.stockQty} left — reduce quantity to order
+                      </p>
+                    )}
                   </div>
                 </Link>
                 <Quantity key={q} product={p} quantity={q} />

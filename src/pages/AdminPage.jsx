@@ -20,6 +20,7 @@ import {
 import InventoryIntegrationPanel from '../components/admin/InventoryIntegrationPanel';
 import ProjectCategoriesPanel from '../components/admin/ProjectCategoriesPanel';
 import SecondHandAndSalePanel from '../components/admin/SecondHandAndSalePanel';
+import ComponentRequestsPanel from '../components/admin/ComponentRequestsPanel';
 import { mergeLiveProduct } from '../services/liveCatalog';
 import { categories, products } from '../data/products';
 import { siteInfo } from '../data/siteInfo';
@@ -427,6 +428,7 @@ export default function AdminPage() {
                   { id: 'components', label: 'Components', icon: Cpu },
                   { id: 'shop-by-project', label: 'Shop by Project', icon: FolderKanban },
                   { id: 'second-hand-sale', label: 'Second-Hand & Sale', icon: Layers },
+                  { id: 'requests', label: 'Component Requests', icon: AlertCircle },
                   { id: 'inventory', label: 'Inventory Sync', icon: RefreshCw },
                   { id: 'projects', label: 'Ready-Made Projects', icon: Boxes },
                   { id: 'enquiries', label: 'Bulk Enquiries', icon: Layers },
@@ -974,6 +976,10 @@ export default function AdminPage() {
 
             {activeTab === 'second-hand-sale' && (
               <SecondHandAndSalePanel isLiveMongo={isLiveMongo} />
+            )}
+
+            {activeTab === 'requests' && (
+              <ComponentRequestsPanel adminRole={adminRole} />
             )}
 
             {activeTab === 'inventory' && <InventoryIntegrationPanel isLiveMongo={isLiveMongo} />}

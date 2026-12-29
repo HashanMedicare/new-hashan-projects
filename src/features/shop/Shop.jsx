@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, Scale, ShoppingCart, Check } from 'lucide-react';
+import { getStockBadgeInfo } from '../../services/liveCatalog';
+import ComponentRequestModal from '../../components/products/ComponentRequestModal';
 import { catalogue, empty, limit, restore, storageKey, update, maxQuantity } from './store';
 import './shop.css';
 
@@ -87,12 +89,38 @@ export function ShopProvider({ children }) {
 
 export function ProductActions({ product }) {
   const { cart, wishlist, comparison, add, toggleWish, toggleCompare } = useShop();
+  const [requestOpen, setRequestOpen] = useState(false);
   const { slug, name } = product;
   const saved = wishlist.includes(slug),
     compared = comparison.includes(slug);
+  const stockBadge = getStockBadgeInfo(product);
+  const isOutOfStock = stockBadge.tone === 'out_of_stock';
+  const isUnavailable = stockBadge.tone === 'unavailable';
+  const disableCart = isOutOfStock || isUnavailable;
+
   return (
     <div className="shop-actions">
-      {cart[slug] ? (
+      {isOutOfStock ? (
+        <>
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
+            className="quote-button cursor-not-allowed opacity-50"
+            aria-label={'Out of stock: ' + name}
+          >
+            <ShoppingCart size={16} />
+            Out of Stock
+          </button>
+          <button
+            type="button"
+            className="quote-button"
+            onClick={() => setRequestOpen(true)}
+          >
+            Request this component
+          </button>
+        </>
+      ) : cart[slug] ? (
         <Link className="quote-button" to="/cart">
           <Check size={16} />
           In cart ({cart[slug]})
@@ -100,13 +128,18 @@ export function ProductActions({ product }) {
       ) : (
         <button
           type="button"
-          className="quote-button"
+          disabled={disableCart}
+          aria-disabled={disableCart}
+          className={`quote-button ${disableCart ? 'cursor-not-allowed opacity-50' : ''}`}
           aria-label={'Add to cart: ' + name}
-          onClick={() => add(slug)}
+          onClick={() => !disableCart && add(slug)}
         >
           <ShoppingCart size={16} />
-          Add to cart
+          {isUnavailable ? 'Stock unavailable' : 'Add to cart'}
         </button>
+      )}
+      {requestOpen && (
+        <ComponentRequestModal product={product} onClose={() => setRequestOpen(false)} />
       )}
       <button
         type="button"

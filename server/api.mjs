@@ -31,6 +31,11 @@ import {
   upsertSecondHandProduct,
   upsertYearEndSale,
 } from './salesAndUsed.mjs';
+import {
+  createGuestComponentRequest,
+  listComponentRequests,
+  updateComponentRequestStatus,
+} from './componentRequests.mjs';
 
 const VALID_STATUSES = ['New', 'Reviewing', 'Quoted', 'Accepted', 'Rejected', 'Completed'];
 
@@ -88,7 +93,7 @@ function applyCors(req, res, env) {
     res.setHeader('Vary', 'Origin');
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-inventory-signature');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-inventory-signature, x-admin-role');
 }
 
 export function createApiMiddleware(env = process.env) {
@@ -889,6 +894,64 @@ export function createApiMiddleware(env = process.env) {
         return sendJson(res, 200, { ok: true, sale });
       } catch (err) {
         return sendJson(res, err.status || 500, { error: err.message || 'Failed to save year-end sale.' });
+      }
+    }
+
+    // Guest Out-of-Stock Component Requests
+    if (urlPath === '/api/component-requests' && req.method === 'POST') {
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        const body = await readJsonBody(req);
+        const result = await createGuestComponentRequest(db, body);
+        return sendJson(res, 201, {
+          ...result,
+          otpConfigured: false,
+          verificationMode: 'best_effort_contact',
+        });
+      } catch (err) {
+        return sendJson(res, err.status || 500, {
+          error: err.message || 'Failed to submit component request.',
+          code: err.code || undefined,
+        });
+      }
+    }
+
+    if (urlPath === '/api/component-requests' && req.method === 'GET') {
+      const adminHeader = String(req.headers['x-admin-role'] || '').trim();
+      if (!adminHeader) {
+        return sendJson(res, 403, { error: 'Admin authorization is required.' });
+      }
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 200, { configured: false, requests: [] });
+        const qs = new URLSearchParams((req.url || '').split('?')[1] || '');
+        const requests = await listComponentRequests(db, {
+          status: qs.get('status') || '',
+          q: qs.get('q') || '',
+          from: qs.get('from') || '',
+          to: qs.get('to') || '',
+        });
+        return sendJson(res, 200, { configured: true, otpConfigured: false, requests });
+      } catch {
+        return sendJson(res, 500, { error: 'Failed to load component requests.' });
+      }
+    }
+
+    if (urlPath.startsWith('/api/component-requests/') && req.method === 'PATCH') {
+      const adminHeader = String(req.headers['x-admin-role'] || '').trim();
+      if (!adminHeader) {
+        return sendJson(res, 403, { error: 'Admin authorization is required.' });
+      }
+      try {
+        const id = decodeURIComponent(urlPath.slice('/api/component-requests/'.length));
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        const body = await readJsonBody(req);
+        const result = await updateComponentRequestStatus(db, id, body.status);
+        return sendJson(res, 200, result);
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: err.message || 'Failed to update request status.' });
       }
     }
 
