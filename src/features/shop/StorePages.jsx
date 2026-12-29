@@ -18,6 +18,7 @@ import { siteInfo } from '../../data/siteInfo';
 import ProductCard from '../../components/products/ProductCard';
 import { money } from './store';
 import { apiUrl } from '../../lib/apiBase';
+import { mergeLiveProduct, useLiveProductMap } from '../../services/liveCatalog';
 
 export function StoreLinks() {
   const { wishlist, comparison, cart } = useShop();
@@ -298,7 +299,18 @@ export function Cart() {
   const [orderResult, setOrderResult] = useState(null);
   const [orderError, setOrderError] = useState('');
   const [idempotencyKey, setIdempotencyKey] = useState(() => `hp-ord-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
-  const { lines, estimate, body, url, quantity } = quote(cart, notes);
+  const liveMap = useLiveProductMap();
+  const { lines: rawLines, body, url } = quote(cart, notes);
+  const lines = rawLines.map((l) => ({
+    ...l,
+    product: mergeLiveProduct(l.product, liveMap),
+  }));
+  const inStockLines = lines.filter(
+    (l) => l.product.isInStock && (typeof l.product.stockQty !== 'number' || l.product.stockQty >= l.quantity)
+  );
+  const outOfStockLines = lines.filter((l) => !inStockLines.includes(l));
+  const billableUnits = inStockLines.reduce((sum, l) => sum + l.quantity, 0);
+  const billableTotal = inStockLines.reduce((sum, l) => sum + (Number(l.product.price) || 0) * l.quantity, 0);
 
   const paymentParams = new URLSearchParams(location.search);
   const paymentOutcome = paymentParams.get('payment');
@@ -324,8 +336,8 @@ export function Cart() {
 
   async function handlePayuCheckout(e) {
     e.preventDefault();
-    if (!customerName.trim() || !email.trim() || !phone.trim() || !lines.length) {
-      setOrderError('Please enter your name, email, and phone number.');
+    if (!customerName.trim() || !email.trim() || !phone.trim() || !inStockLines.length) {
+      setOrderError('Please enter your name, email, phone number, and at least one in-stock item.');
       return;
     }
     setOrderBusy(true);
@@ -339,7 +351,7 @@ export function Cart() {
           email: email.trim(),
           phone: phone.trim(),
           returnOrigin: window.location.origin,
-          items: lines.map((l) => ({ slug: l.product.slug, quantity: l.quantity })),
+          items: inStockLines.map((l) => ({ slug: l.product.slug, quantity: l.quantity })),
         }),
       });
       const data = await res.json();
@@ -366,8 +378,8 @@ export function Cart() {
   async function handlePlaceOrder(e) {
     e.preventDefault();
     const contact = `${phone.trim()}${email.trim() ? ` / ${email.trim()}` : ''}`;
-    if (!customerName.trim() || !contact || !lines.length) {
-      setOrderError('Please enter your name and phone or email.');
+    if (!customerName.trim() || !contact || !inStockLines.length) {
+      setOrderError('Please enter your name, phone/email, and at least one in-stock item.');
       return;
     }
     setOrderBusy(true);
@@ -381,13 +393,13 @@ export function Cart() {
           customerName: customerName.trim(),
           contact,
           notes: notes.trim(),
-          items: lines.map((l) => ({ slug: l.product.slug, quantity: l.quantity })),
+          items: inStockLines.map((l) => ({ slug: l.product.slug, quantity: l.quantity })),
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Unable to place order.');
       setOrderResult(data.order);
-      for (const l of lines) setQuantity(l.product.slug, 0);
+      for (const l of inStockLines) setQuantity(l.product.slug, 0);
       setIdempotencyKey(`hp-ord-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
     } catch (err) {
       setOrderError(err.message || 'Order failed.');
@@ -451,11 +463,18 @@ export function Cart() {
           ))}
         </section>
         <aside className="project-panel space-y-4">
-          <h2 className="text-lg font-bold">Request a quotation</h2>
+          <h2 className="text-lg font-bold">Order &amp; Quotation Summary</h2>
           <p className="flex flex-wrap justify-between gap-2" role="status">
-            Estimate for {quantity} {quantity === 1 ? 'unit' : 'units'}{' '}
-            <strong>{estimate === null ? 'On enquiry' : money.format(estimate)}</strong>
+            Billable total ({billableUnits} in-stock {billableUnits === 1 ? 'unit' : 'units'}){' '}
+            <strong>{money.format(billableTotal)}</strong>
           </p>
+          {outOfStockLines.length > 0 && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              Excluded from billing (out of stock):{' '}
+              <strong>{outOfStockLines.map((l) => l.product.name).join(', ')}</strong>. Use the
+              quote email below to enquire about restocking.
+            </p>
+          )}
           <p className="text-sm text-slate-600">
             Based on all selected parts at {siteInfo.catalogSnapshotDate} prices, excluding delivery.
             Confirm stock and final costs by email.
@@ -539,14 +558,16 @@ export function Cart() {
             )}
             <button
               type="submit"
-              disabled={orderBusy}
+              disabled={orderBusy || inStockLines.length === 0}
               className="project-btn w-full disabled:opacity-50"
             >
-              {orderBusy
+              {inStockLines.length === 0
+                ? 'No in-stock items to bill'
+                : orderBusy
                 ? 'Validating stock…'
                 : payuStatus.configured
-                ? 'Pay Online via PayU'
-                : 'Place Order & Reserve Stock'}
+                ? `Pay ${money.format(billableTotal)} via PayU`
+                : `Place Order (${money.format(billableTotal)})`}
             </button>
           </form>
         </aside>

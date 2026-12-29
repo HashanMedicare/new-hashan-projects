@@ -282,6 +282,26 @@ test('6 & 7. Purchase validates central stock, prevents overselling, and avoids 
       ),
     (err) => err.status === 409
   );
+
+  // Out-of-stock item must not be billed even when central inventory is not linked
+  await db.collection('products').insertOne({
+    id: 'turbidity-sensor',
+    slug: 'turbidity-sensor',
+    name: 'Turbidity Sensor',
+    price: 750,
+    stockQty: 0,
+    isInStock: false,
+  });
+  await assert.rejects(
+    () =>
+      processOrderWithStockSync(
+        db,
+        { idempotencyKey: 'ord-oos', customerName: 'Test 3', contact: 't3@example.com', items: [{ slug: 'turbidity-sensor', quantity: 1 }] },
+        {},
+        mockFetch
+      ),
+    (err) => err.status === 409
+  );
 });
 
 test('8. Failed sync jobs are queued and retried cleanly', async () => {

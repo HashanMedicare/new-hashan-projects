@@ -743,6 +743,15 @@ export async function validateOrderItems(db, items, env = process.env, fetchImpl
       throw err;
     }
 
+    if (
+      product.isInStock === false ||
+      (typeof product.stockQty === 'number' && product.stockQty < qtyRequested)
+    ) {
+      const err = new Error(`${product.name} is out of stock and cannot be billed.`);
+      err.status = 409;
+      throw err;
+    }
+
     // Validate live stock with central inventory if configured and linked
     if (isInventoryConfigured(env) && product.externalCode) {
       const central = await fetchCentralProductByCode(product.externalCode, env, fetchImpl);
