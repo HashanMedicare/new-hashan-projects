@@ -43,22 +43,57 @@ export default function ProductDetailPage() {
 
   useEffect(() => {
     if (!product) return;
+    const siteOrigin = 'https://www.hashanprojects.in';
+    const imageUrl = product.image
+      ? /^https?:\/\//i.test(product.image)
+        ? product.image
+        : `${siteOrigin}${product.image.startsWith('/') ? '' : '/'}${product.image}`
+      : undefined;
+    const effectivePrice =
+      typeof product.effectivePrice === 'number' ? product.effectivePrice : product.price;
+    const productUrl = `${siteOrigin}/products/${product.slug}`;
+
     const script = document.createElement('script');
     script.type = 'application/ld+json';
     script.id = 'product-jsonld';
     script.textContent = JSON.stringify({
       '@context': 'https://schema.org',
-      '@type': 'Product',
-      name: product.name,
-      image: product.image ? window.location.origin + product.image : undefined,
-      offers: {
-        '@type': 'Offer',
-        priceCurrency: 'INR',
-        price: typeof product.price === 'number' ? product.price : undefined,
-        availability: product.isInStock
-          ? 'https://schema.org/InStock'
-          : 'https://schema.org/OutOfStock',
-      },
+      '@graph': [
+        {
+          '@type': 'Product',
+          name: product.name,
+          sku: product.externalCode || product.sku || product.slug,
+          description:
+            product.description ||
+            `${product.name} available at Hashan Projects for electronics builds and student projects.`,
+          image: imageUrl,
+          url: productUrl,
+          itemCondition: product.isSecondHand
+            ? 'https://schema.org/UsedCondition'
+            : 'https://schema.org/NewCondition',
+          offers: {
+            '@type': 'Offer',
+            url: productUrl,
+            priceCurrency: 'INR',
+            price: typeof effectivePrice === 'number' ? effectivePrice : undefined,
+            availability: product.isInStock
+              ? 'https://schema.org/InStock'
+              : 'https://schema.org/OutOfStock',
+            seller: {
+              '@type': 'Organization',
+              name: siteInfo.brandName,
+            },
+          },
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteOrigin}/` },
+            { '@type': 'ListItem', position: 2, name: 'Components', item: `${siteOrigin}/products` },
+            { '@type': 'ListItem', position: 3, name: product.name, item: productUrl },
+          ],
+        },
+      ],
     });
     document.getElementById('product-jsonld')?.remove();
     document.head.appendChild(script);

@@ -1,5 +1,9 @@
 User-agent: *
 Allow: /
 Disallow: /admin
+Disallow: /cart
+Disallow: /wishlist
+Disallow: /compare
+Disallow: /api/
 
-Sitemap: https://new-hashan-projects.pages.dev/sitemap.xml
+Sitemap: https://www.hashanprojects.in/sitemap.xml

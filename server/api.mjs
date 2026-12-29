@@ -99,6 +99,74 @@ function applyCors(req, res, env) {
 export function createApiMiddleware(env = process.env) {
   return async (req, res, next) => {
     const urlPath = (req.url || '').split('?')[0];
+
+    if (urlPath === '/sitemap.xml' && req.method === 'GET') {
+      try {
+        const origin = 'https://www.hashanprojects.in';
+        const staticPaths = [
+          '/',
+          '/products',
+          '/shop-by-project',
+          '/second-hand',
+          '/projects',
+          '/projects/custom',
+          '/project-builder',
+          '/brands',
+          '/bulk-enquiry',
+          '/tutorials',
+          '/services',
+          '/programs',
+          '/blog',
+          '/portfolio',
+          '/events',
+          '/about',
+          '/contact',
+        ];
+        const urls = new Set(staticPaths.map((p) => `${origin}${p}`));
+        const db = await getDb(env);
+        if (db) {
+          const [prodRows, catRows, projRows] = await Promise.all([
+            db
+              .collection('products')
+              .find({ publishStatus: { $ne: 'pending_review' } }, { projection: { slug: 1 } })
+              .limit(2000)
+              .toArray(),
+            db
+              .collection('project_categories')
+              .find({ visible: { $ne: false } }, { projection: { slug: 1 } })
+              .limit(200)
+              .toArray(),
+            db
+              .collection('projects')
+              .find({ verifiedByClient: true }, { projection: { slug: 1 } })
+              .limit(200)
+              .toArray(),
+          ]);
+          for (const p of prodRows) if (p.slug) urls.add(`${origin}/products/${p.slug}`);
+          for (const c of catRows) if (c.slug) urls.add(`${origin}/shop-by-project/${c.slug}`);
+          for (const pr of projRows) if (pr.slug) urls.add(`${origin}/projects/${pr.slug}`);
+        }
+
+        const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const xml =
+          '<?xml version="1.0" encoding="UTF-8"?>\n' +
+          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+          Array.from(urls)
+            .map((u) => `  <url><loc>${esc(u)}</loc></url>`)
+            .join('\n') +
+          '\n</urlset>\n';
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+        res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+        res.end(xml);
+        return;
+      } catch {
+        res.statusCode = 500;
+        res.end('Failed to generate sitemap');
+        return;
+      }
+    }
+
     if (urlPath.startsWith('/api/')) {
       applyCors(req, res, env);
       if (req.method === 'OPTIONS') {
