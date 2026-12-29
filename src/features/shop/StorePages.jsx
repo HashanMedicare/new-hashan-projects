@@ -7,7 +7,6 @@ import {
   ChevronDown,
   LayoutGrid,
   Trash2,
-  Mail,
   Minus,
   Plus,
 } from 'lucide-react';
@@ -300,7 +299,7 @@ export function Cart() {
   const [orderError, setOrderError] = useState('');
   const [idempotencyKey, setIdempotencyKey] = useState(() => `hp-ord-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
   const liveMap = useLiveProductMap();
-  const { lines: rawLines, body, url } = quote(cart, notes);
+  const { lines: rawLines } = quote(cart, '');
   const lines = rawLines.map((l) => ({
     ...l,
     product: mergeLiveProduct(l.product, liveMap),
@@ -463,7 +462,7 @@ export function Cart() {
           ))}
         </section>
         <aside className="project-panel space-y-4">
-          <h2 className="text-lg font-bold">Order &amp; Quotation Summary</h2>
+          <h2 className="text-lg font-bold">Order Summary</h2>
           <p className="flex flex-wrap justify-between gap-2" role="status">
             Billable total ({billableUnits} in-stock {billableUnits === 1 ? 'unit' : 'units'}){' '}
             <strong>{money.format(billableTotal)}</strong>
@@ -471,52 +470,9 @@ export function Cart() {
           {outOfStockLines.length > 0 && (
             <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
               Excluded from billing (out of stock):{' '}
-              <strong>{outOfStockLines.map((l) => l.product.name).join(', ')}</strong>. Use the
-              quote email below to enquire about restocking.
+              <strong>{outOfStockLines.map((l) => l.product.name).join(', ')}</strong>.
             </p>
           )}
-          <p className="text-sm text-slate-600">
-            Based on all selected parts at {siteInfo.catalogSnapshotDate} prices, excluding delivery.
-            Confirm stock and final costs by email.
-          </p>
-          <label className="block text-sm font-semibold">
-            Notes (optional)
-            <textarea
-              rows={3}
-              maxLength={600}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="mt-2 w-full rounded-xl border border-slate-300 p-3 font-normal"
-              placeholder="Project, delivery city or deadline"
-            />
-          </label>
-          <p className="text-sm">
-            Send the draft from your email app to {siteInfo.email}. This does not place an order.
-          </p>
-          {url.length < 1900 ? (
-            <a href={url} className="project-btn w-full">
-              <Mail size={17} />
-              Open quote email
-            </a>
-          ) : (
-            <p>
-              Attach the downloaded list to an email to{' '}
-              <a className="underline" href={'mailto:' + siteInfo.email}>
-                {siteInfo.email}
-              </a>
-              .
-            </p>
-          )}
-          <a
-            download="hashan-quote.txt"
-            className="project-link w-full"
-            href={'data:text/plain;charset=utf-8,' + encodeURIComponent(body)}
-          >
-            Download list
-          </a>
-          <Link to="/projects/custom?from=cart" className="project-link w-full">
-            Use parts in a custom project →
-          </Link>
 
           <form
             onSubmit={payuStatus.configured ? handlePayuCheckout : handlePlaceOrder}
