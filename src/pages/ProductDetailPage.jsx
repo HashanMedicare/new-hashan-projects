@@ -226,8 +226,25 @@ export default function ProductDetailPage() {
 
             <div className="mt-5 flex flex-wrap items-center gap-4 border-y border-slate-200 py-4">
               <span className="font-display text-3xl font-bold tabular-nums text-navy-900">
-                {priceLabel}
+                {product?.onSale && typeof product?.effectivePrice === 'number'
+                  ? `₹${product.effectivePrice.toLocaleString('en-IN')}`
+                  : priceLabel}
               </span>
+              {product?.onSale && typeof product?.regularPrice === 'number' && (
+                <>
+                  <span className="text-base text-slate-400 line-through">
+                    ₹{product.regularPrice.toLocaleString('en-IN')}
+                  </span>
+                  <span className="rounded-full bg-rose-600 px-2.5 py-0.5 text-xs font-bold text-white">
+                    {product.saleTitle || 'Year-End Sale'} · {product.discountPercent}% OFF
+                  </span>
+                </>
+              )}
+              {product?.isSecondHand && (
+                <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 ring-1 ring-amber-300">
+                  Second-Hand · {product.condition}
+                </span>
+              )}
 
               {(() => {
                 const badge = getStockBadgeInfo(product);
@@ -255,6 +272,17 @@ export default function ProductDetailPage() {
             <p className="mt-3 text-xs text-slate-600">
               Price and stock as of {siteInfo.catalogSnapshotDate}. Please confirm before ordering.
             </p>
+
+            {product?.isSecondHand && (
+              <div className="mt-4 space-y-2 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-950">
+                <p className="font-semibold">
+                  Second-Hand Listing — Condition: {product.condition}
+                </p>
+                {product.conditionNotes && <p>Notes: {product.conditionNotes}</p>}
+                {product.testingStatus && <p>Testing: {product.testingStatus}</p>}
+                {product.warrantyTerms && <p>Warranty / Returns: {product.warrantyTerms}</p>}
+              </div>
+            )}
 
             {product.description && (
               <p className="mt-5 leading-relaxed text-slate-700">{product.description}</p>

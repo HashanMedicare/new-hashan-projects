@@ -5,11 +5,11 @@ let cachedMap = null;
 let cachedStatus = 'loading';
 let inflightPromise = null;
 
-export async function fetchLiveProductMap() {
-  if (cachedMap && cachedStatus === 'live') {
+export async function fetchLiveProductMap({ force = false } = {}) {
+  if (!force && cachedMap && cachedStatus === 'live') {
     return { map: cachedMap, status: cachedStatus };
   }
-  if (!inflightPromise) {
+  if (!inflightPromise || force) {
     inflightPromise = fetch(apiUrl('/api/products'))
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -49,16 +49,42 @@ export function mergeLiveProduct(product, liveMap, liveStatus = 'live') {
     };
   }
   const hasQty = typeof live.stockQty === 'number';
+  const effectivePrice =
+    typeof live.effectivePrice === 'number'
+      ? live.effectivePrice
+      : typeof live.price === 'number'
+      ? live.price
+      : product.price;
   return {
     ...product,
     price: typeof live.price === 'number' ? live.price : product.price,
-    formattedPrice: live.formattedPrice || product.formattedPrice,
+    regularPrice:
+      typeof live.regularPrice === 'number'
+        ? live.regularPrice
+        : typeof live.price === 'number'
+        ? live.price
+        : product.price,
+    salePrice: typeof live.salePrice === 'number' ? live.salePrice : null,
+    effectivePrice,
+    onSale: Boolean(live.onSale),
+    discountPercent: Number(live.discountPercent || 0),
+    saleTitle: live.saleTitle || null,
+    formattedPrice: live.formattedEffectivePrice || live.formattedPrice || product.formattedPrice,
+    formattedRegularPrice: live.formattedPrice || product.formattedPrice,
     isInStock: typeof live.isInStock === 'boolean' ? live.isInStock : product.isInStock,
     inventoryStatus: live.inventoryStatus || product.inventoryStatus,
     stockQty: hasQty ? live.stockQty : product.stockQty,
     externalCode: live.externalCode || product.externalCode,
     sku: live.sku || product.sku,
     publishStatus: live.publishStatus || product.publishStatus,
+    isSecondHand: Boolean(live.isSecondHand || product.isSecondHand),
+    condition: live.condition || product.condition || null,
+    conditionNotes: live.conditionNotes || product.conditionNotes || '',
+    testingStatus: live.testingStatus || product.testingStatus || '',
+    warrantyTerms: live.warrantyTerms || product.warrantyTerms || '',
+    linkedProductSlug: live.linkedProductSlug || product.linkedProductSlug || null,
+    images: Array.isArray(live.images) && live.images.length ? live.images : product.images,
+    image: live.image || product.image || null,
     projectAssignments: Array.isArray(live.projectAssignments)
       ? live.projectAssignments
       : product.projectAssignments || [],

@@ -18,9 +18,16 @@ export default function ProductCard({ product }) {
   const [imgError, setImgError] = useState(false);
 
   const hasImage = Boolean(product?.image) && !imgError;
+  const displayPrice =
+    typeof product?.effectivePrice === 'number' ? product.effectivePrice : product?.price;
   const priceLabel =
-    product?.formattedPrice ||
-    (typeof product?.price === 'number' ? `₹${product.price.toFixed(2)}` : 'Price on enquiry');
+    typeof displayPrice === 'number'
+      ? `₹${displayPrice.toLocaleString('en-IN')}`
+      : product?.formattedPrice || 'Price on enquiry';
+  const regularPriceLabel =
+    product?.onSale && typeof product?.regularPrice === 'number'
+      ? `₹${product.regularPrice.toLocaleString('en-IN')}`
+      : null;
   const stockBadge = getStockBadgeInfo(product);
   const inStock = stockBadge.tone === 'in_stock';
   const primaryCategory = product?.categories?.[0];
@@ -68,6 +75,16 @@ export default function ProductCard({ product }) {
           />
           {stockBadge.label}
         </span>
+        {product?.isSecondHand && (
+          <span className="absolute right-3 top-3 rounded-full bg-amber-100/95 px-2.5 py-1 text-[11px] font-semibold text-amber-900 ring-1 ring-amber-300">
+            {product.condition || 'Second-Hand'}
+          </span>
+        )}
+        {product?.onSale && (
+          <span className="absolute bottom-3 left-3 rounded-full bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs">
+            {product.discountPercent > 0 ? `${product.discountPercent}% OFF` : 'SALE'}
+          </span>
+        )}
       </Link>
 
       <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
@@ -85,9 +102,14 @@ export default function ProductCard({ product }) {
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
-          <span className="font-display text-base font-bold tabular-nums text-navy-900 sm:text-lg">
-            {priceLabel}
-          </span>
+          <div className="flex items-baseline gap-2">
+            <span className="font-display text-base font-bold tabular-nums text-navy-900 sm:text-lg">
+              {priceLabel}
+            </span>
+            {regularPriceLabel && (
+              <span className="text-xs text-slate-400 line-through">{regularPriceLabel}</span>
+            )}
+          </div>
           <div className="flex items-center gap-1.5">
             <Link
               to={`/contact?product=${encodeURIComponent(product.slug)}`}

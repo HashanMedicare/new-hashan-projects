@@ -13,6 +13,8 @@ export default function ProductFilters({
   categories = [],
   selectedCategory = 'all',
   onCategoryChange,
+  conditionFilter = 'all',
+  onConditionChange,
   stockOnly = false,
   onStockOnlyChange,
   sortBy = 'recommended',
@@ -62,6 +64,36 @@ export default function ProductFilters({
           Reset
         </button>
       </div>
+
+      {/* Condition (New vs Second-Hand) */}
+      {onConditionChange && (
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Condition
+          </h3>
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {[
+              { id: 'all', label: 'All' },
+              { id: 'new', label: 'New' },
+              { id: 'second-hand', label: 'Second-Hand' },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={conditionFilter === opt.id}
+                onClick={() => onConditionChange(opt.id)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  conditionFilter === opt.id
+                    ? 'bg-navy-900 text-white'
+                    : 'border border-slate-200 bg-white text-slate-700 hover:border-electric-600'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Categories */}
       <div>

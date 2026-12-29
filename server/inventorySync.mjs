@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { computeEffectiveProductPricing, getYearEndSale } from './salesAndUsed.mjs';
 
 const CATEGORY_MAP = {
   sensor: 'sensors',
@@ -356,6 +357,7 @@ export async function syncAllFromCentral(db, env = process.env, fetchImpl = fetc
 
       for (const r of existingRows) {
         if (r.slug) usedSlugs.add(r.slug);
+        if (r.isSecondHand) continue; // Keep second-hand stock and listings separate from new central inventory
         if (r.externalInventoryId) byExtId.set(String(r.externalInventoryId), r);
         if (r.externalCode) byCode.set(String(r.externalCode), r);
         if (r.sku) byCode.set(String(r.sku), r);
@@ -727,6 +729,7 @@ export async function handleWebhookEvent(db, rawBody, signature, env = process.e
 }
 
 export async function validateOrderItems(db, items, env = process.env, fetchImpl = fetch) {
+  const activeSale = await getYearEndSale(db);
   const validatedLines = [];
   for (const item of items) {
     const qtyRequested = Number(item.quantity);
@@ -752,8 +755,8 @@ export async function validateOrderItems(db, items, env = process.env, fetchImpl
       throw err;
     }
 
-    // Validate live stock with central inventory if configured and linked
-    if (isInventoryConfigured(env) && product.externalCode) {
+    // Validate live stock with central inventory if configured and linked (new units)
+    if (!product.isSecondHand && isInventoryConfigured(env) && product.externalCode) {
       const central = await fetchCentralProductByCode(product.externalCode, env, fetchImpl);
       if (!central || Number(central.qty || 0) < qtyRequested) {
         const available = central ? Number(central.qty || 0) : 0;
@@ -763,13 +766,18 @@ export async function validateOrderItems(db, items, env = process.env, fetchImpl
       }
     }
 
+    const pricing = computeEffectiveProductPricing(product, activeSale);
     validatedLines.push({
       slug: product.slug,
       name: product.name,
+      isSecondHand: Boolean(product.isSecondHand),
+      condition: product.condition || null,
       externalCode: product.externalCode || null,
       externalInventoryId: product.externalInventoryId || null,
       quantity: qtyRequested,
-      unitPrice: Number(product.price || 0),
+      regularPrice: Number(pricing.regularPrice ?? product.price ?? 0),
+      unitPrice: Number(pricing.effectivePrice ?? product.price ?? 0),
+      onSale: pricing.onSale,
     });
   }
   return validatedLines;
@@ -875,6 +883,19 @@ export async function processOrderWithStockSync(db, orderInput, env = process.en
   }
 
   const validatedLines = await validateOrderItems(db, items, env, fetchImpl);
+  const totalAmount = validatedLines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
+  if (
+    orderInput.expectedTotal !== undefined &&
+    Math.abs(Number(orderInput.expectedTotal) - totalAmount) >= 0.01
+  ) {
+    const err = new Error(
+      'A sale ended or prices updated while items were in your cart. Please review the updated total.'
+    );
+    err.status = 409;
+    err.code = 'PRICE_CHANGED';
+    err.updatedTotal = totalAmount;
+    throw err;
+  }
   await reserveAndDeductLines(db, idempotencyKey, validatedLines, env, fetchImpl);
 
   const orderDoc = {
@@ -882,7 +903,7 @@ export async function processOrderWithStockSync(db, orderInput, env = process.en
     customerName: String(orderInput.customerName || '').trim(),
     contact: String(orderInput.contact || '').trim(),
     items: validatedLines,
-    totalAmount: validatedLines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0),
+    totalAmount,
     status: 'confirmed',
     createdAt: new Date(),
   };

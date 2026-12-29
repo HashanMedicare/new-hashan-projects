@@ -1,25 +1,52 @@
 import { useSearchParams } from 'react-router-dom'
-import { categories } from '../data/products.js'
+import { categories, products as baseProducts } from '../data/products.js'
 import { maxPrice, readFilters, selectProducts } from '../services/catalog.js'
 import { mergeLiveProduct, useLiveCatalogState } from '../services/liveCatalog.js'
 
 export default function useCatalog() {
   const [params, setParams] = useSearchParams()
   const filters = readFilters(params)
+  const conditionFilter = params.get('condition') || 'all'
   const { liveMap, liveStatus } = useLiveCatalogState()
 
   function update(changes, replace = false) {
     const next = new URLSearchParams(params)
     for (const [key, value] of Object.entries(changes)) {
-      if (value == null || value === '') next.delete(key)
+      if (value == null || value === '' || value === 'all') next.delete(key)
       else next.set(key, String(value))
     }
     setParams(next, { replace, preventScrollReset: true })
   }
 
+  const baseList = selectProducts(filters).map(p => mergeLiveProduct(p, liveMap, liveStatus))
+  const extraUsed = []
+  if (liveMap) {
+    const baseSlugs = new Set(baseProducts.map(p => p.slug))
+    const needle = filters.query.toLowerCase().replace(/[\s-]+/g, '')
+    for (const [slug, lp] of liveMap.entries()) {
+      if (baseSlugs.has(slug) || !lp.isSecondHand || lp.publishStatus === 'pending_review') continue
+      const merged = mergeLiveProduct(lp, liveMap, liveStatus)
+      if (
+        (filters.selectedCategory === 'all' || (merged.categories || []).includes(filters.selectedCategory)) &&
+        (!filters.stockOnly || merged.isInStock) &&
+        (!needle || String(merged.name || '').toLowerCase().replace(/[\s-]+/g, '').includes(needle))
+      ) {
+        extraUsed.push(merged)
+      }
+    }
+  }
+
+  const combined = [...extraUsed, ...baseList].filter(p => {
+    if (conditionFilter === 'new') return !p.isSecondHand
+    if (conditionFilter === 'second-hand') return Boolean(p.isSecondHand)
+    return true
+  })
+
   return {
     ...filters, categories, maxPrice,
-    products: selectProducts(filters).map(p => mergeLiveProduct(p, liveMap, liveStatus)),
+    conditionFilter,
+    onConditionChange: value => update({ condition: value === 'all' ? null : value }),
+    products: combined,
     setQuery: value => update({ q: value }, true),
     onCategoryChange: value => update({ category: value === 'all' ? null : value }),
     onStockOnlyChange: checked => update({ stock: checked ? 1 : null }),

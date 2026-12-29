@@ -29,6 +29,8 @@ export default function ProductsPage() {
     setQuery,
     selectedCategory,
     onCategoryChange,
+    conditionFilter,
+    onConditionChange,
     stockOnly,
     onStockOnlyChange,
     sortBy,
@@ -166,6 +168,8 @@ export default function ProductsPage() {
               categories={categories}
               selectedCategory={selectedCategory}
               onCategoryChange={onCategoryChange}
+              conditionFilter={conditionFilter}
+              onConditionChange={onConditionChange}
               stockOnly={stockOnly}
               onStockOnlyChange={onStockOnlyChange}
               sortBy={sortBy}

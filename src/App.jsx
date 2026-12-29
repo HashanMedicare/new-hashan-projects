@@ -24,6 +24,7 @@ import TutorialsPage from './pages/TutorialsPage';
 import TutorialDetailPage from './pages/TutorialDetailPage';
 import ShopByProjectPage from './pages/ShopByProjectPage';
 import ProjectCategoryPage from './pages/ProjectCategoryPage';
+import SecondHandPage from './pages/SecondHandPage';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -67,6 +68,7 @@ export default function App() {
             <Route path="/products/:slug" element={<ProductDetailPage />} />
             <Route path="/shop-by-project" element={<ShopByProjectPage />} />
             <Route path="/shop-by-project/:slug" element={<ProjectCategoryPage />} />
+            <Route path="/second-hand" element={<SecondHandPage />} />
             <Route path="/projects" element={<ProjectsPage />} />
             <Route path="/projects/custom" element={<CustomRequest />} />
             <Route path="/projects/:slug" element={<ProjectsPage />} />

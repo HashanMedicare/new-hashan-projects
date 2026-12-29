@@ -17,7 +17,7 @@ import { siteInfo } from '../../data/siteInfo';
 import ProductCard from '../../components/products/ProductCard';
 import { money } from './store';
 import { apiUrl } from '../../lib/apiBase';
-import { mergeLiveProduct, useLiveProductMap } from '../../services/liveCatalog';
+import { fetchLiveProductMap, mergeLiveProduct, useLiveCatalogState } from '../../services/liveCatalog';
 
 export function StoreLinks() {
   const { wishlist, comparison, cart } = useShop();
@@ -87,6 +87,7 @@ export function StoreBar() {
               '/': 'Home',
               '/products': 'Components',
               '/shop-by-project': 'Shop by Project',
+              '/second-hand': 'Second-Hand',
               '/projects': 'Ready-made projects',
               '/projects/custom': 'Project builder',
               '/services': 'Services',
@@ -299,18 +300,23 @@ export function Cart() {
   const [orderResult, setOrderResult] = useState(null);
   const [orderError, setOrderError] = useState('');
   const [idempotencyKey, setIdempotencyKey] = useState(() => `hp-ord-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
-  const liveMap = useLiveProductMap();
+  const { liveMap: initialLiveMap, liveStatus } = useLiveCatalogState();
+  const [liveMapOverride, setLiveMapOverride] = useState(null);
+  const liveMap = liveMapOverride || initialLiveMap;
   const { lines: rawLines } = quote(cart, '');
   const lines = rawLines.map((l) => ({
     ...l,
-    product: mergeLiveProduct(l.product, liveMap),
+    product: mergeLiveProduct(l.product, liveMap, liveStatus),
   }));
   const inStockLines = lines.filter(
     (l) => l.product.isInStock && (typeof l.product.stockQty !== 'number' || l.product.stockQty >= l.quantity)
   );
   const outOfStockLines = lines.filter((l) => !inStockLines.includes(l));
   const billableUnits = inStockLines.reduce((sum, l) => sum + l.quantity, 0);
-  const billableTotal = inStockLines.reduce((sum, l) => sum + (Number(l.product.price) || 0) * l.quantity, 0);
+  const billableTotal = inStockLines.reduce(
+    (sum, l) => sum + (Number(l.product.effectivePrice ?? l.product.price) || 0) * l.quantity,
+    0
+  );
 
   const paymentParams = new URLSearchParams(location.search);
   const paymentOutcome = paymentParams.get('payment');
@@ -351,10 +357,16 @@ export function Cart() {
           email: email.trim(),
           phone: phone.trim(),
           returnOrigin: window.location.origin,
+          expectedTotal: billableTotal,
           items: inStockLines.map((l) => ({ slug: l.product.slug, quantity: l.quantity })),
         }),
       });
       const data = await res.json();
+      if (res.status === 409 && data.code === 'PRICE_CHANGED') {
+        const refreshed = await fetchLiveProductMap({ force: true });
+        setLiveMapOverride(refreshed.map);
+        throw new Error(data.error);
+      }
       if (!res.ok) throw new Error(data.error || 'Unable to initiate PayU payment.');
 
       const form = document.createElement('form');
@@ -393,10 +405,16 @@ export function Cart() {
           customerName: customerName.trim(),
           contact,
           notes: notes.trim(),
+          expectedTotal: billableTotal,
           items: inStockLines.map((l) => ({ slug: l.product.slug, quantity: l.quantity })),
         }),
       });
       const data = await res.json();
+      if (res.status === 409 && data.code === 'PRICE_CHANGED') {
+        const refreshed = await fetchLiveProductMap({ force: true });
+        setLiveMapOverride(refreshed.map);
+        throw new Error(data.error);
+      }
       if (!res.ok) throw new Error(data.error || 'Unable to place order.');
       setOrderResult(data.order);
       for (const l of inStockLines) setQuantity(l.product.slug, 0);

@@ -24,6 +24,13 @@ import {
   updateProductProjectAssignment,
   upsertProjectCategory,
 } from './projectCategories.mjs';
+import {
+  computeEffectiveProductPricing,
+  formatINR,
+  getYearEndSale,
+  upsertSecondHandProduct,
+  upsertYearEndSale,
+} from './salesAndUsed.mjs';
 
 const VALID_STATUSES = ['New', 'Reviewing', 'Quoted', 'Accepted', 'Rejected', 'Completed'];
 
@@ -123,15 +130,33 @@ export function createApiMiddleware(env = process.env) {
       try {
         const db = await getDb(env);
         if (!db) return sendJson(res, 200, { configured: false, products: [] });
-        const rows = await db
-          .collection('products')
-          .find({})
-          .sort({ createdAt: -1, name: 1 })
-          .limit(1000)
-          .toArray();
+        const [rows, sale] = await Promise.all([
+          db
+            .collection('products')
+            .find({})
+            .sort({ createdAt: -1, name: 1 })
+            .limit(1000)
+            .toArray(),
+          getYearEndSale(db),
+        ]);
         return sendJson(res, 200, {
           configured: true,
-          products: rows.map((r) => ({ ...r, _id: String(r._id) })),
+          sale,
+          products: rows.map((r) => {
+            const pricing = computeEffectiveProductPricing(r, sale);
+            return {
+              ...r,
+              _id: String(r._id),
+              regularPrice: pricing.regularPrice,
+              salePrice: pricing.onSale ? pricing.effectivePrice : null,
+              effectivePrice: pricing.effectivePrice,
+              formattedEffectivePrice:
+                pricing.effectivePrice !== null ? formatINR(pricing.effectivePrice) : r.formattedPrice,
+              onSale: pricing.onSale,
+              discountPercent: pricing.discountPercent,
+              saleTitle: pricing.saleTitle,
+            };
+          }),
         });
       } catch {
         return sendJson(res, 500, { error: 'Failed to load products from MongoDB.' });
@@ -528,7 +553,11 @@ export function createApiMiddleware(env = process.env) {
         const result = await processOrderWithStockSync(db, body, env, fetch);
         return sendJson(res, result.duplicate ? 200 : 201, result);
       } catch (err) {
-        return sendJson(res, err.status || 500, { error: err.message || 'Order processing failed.' });
+        return sendJson(res, err.status || 500, {
+          error: err.message || 'Order processing failed.',
+          code: err.code || undefined,
+          updatedTotal: err.updatedTotal,
+        });
       }
     }
 
@@ -564,6 +593,17 @@ export function createApiMiddleware(env = process.env) {
 
         const validatedLines = await validateOrderItems(db, items, env, fetch);
         const total = validatedLines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
+        if (
+          body.expectedTotal !== undefined &&
+          Math.abs(Number(body.expectedTotal) - total) >= 0.01
+        ) {
+          return sendJson(res, 409, {
+            code: 'PRICE_CHANGED',
+            updatedTotal: total,
+            error:
+              'A sale ended or prices updated while items were in your cart. Please review the updated total before paying.',
+          });
+        }
         if (!(total > 0)) {
           return sendJson(res, 400, { error: 'Order total must be greater than zero for online payment.' });
         }
@@ -753,6 +793,102 @@ export function createApiMiddleware(env = process.env) {
         return sendJson(res, 200, result);
       } catch (err) {
         return sendJson(res, err.status || 500, { error: err.message || 'Failed to delete category.' });
+      }
+    }
+
+    // Second-Hand Components & Year-End Sale Endpoints
+    if (urlPath === '/api/second-hand' && req.method === 'GET') {
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 200, { configured: false, products: [] });
+        const [rows, sale] = await Promise.all([
+          db.collection('products').find({ isSecondHand: true }).sort({ updatedAt: -1 }).limit(200).toArray(),
+          getYearEndSale(db),
+        ]);
+        return sendJson(res, 200, {
+          configured: true,
+          products: rows.map((r) => {
+            const pricing = computeEffectiveProductPricing(r, sale);
+            return {
+              ...r,
+              _id: String(r._id),
+              regularPrice: pricing.regularPrice,
+              salePrice: pricing.onSale ? pricing.effectivePrice : null,
+              effectivePrice: pricing.effectivePrice,
+              onSale: pricing.onSale,
+              discountPercent: pricing.discountPercent,
+              saleTitle: pricing.saleTitle,
+            };
+          }),
+        });
+      } catch {
+        return sendJson(res, 500, { error: 'Failed to load second-hand listings.' });
+      }
+    }
+
+    if (urlPath === '/api/second-hand' && req.method === 'POST') {
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        const body = await readJsonBody(req, 128 * 1024);
+        const product = await upsertSecondHandProduct(db, body);
+        return sendJson(res, 201, { ok: true, product });
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: err.message || 'Failed to save second-hand listing.' });
+      }
+    }
+
+    if (urlPath.startsWith('/api/second-hand/') && req.method === 'DELETE') {
+      try {
+        const slug = decodeURIComponent(urlPath.slice('/api/second-hand/'.length));
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        await db.collection('products').deleteOne({ slug, isSecondHand: true });
+        return sendJson(res, 200, { ok: true });
+      } catch {
+        return sendJson(res, 500, { error: 'Failed to delete second-hand listing.' });
+      }
+    }
+
+    if (urlPath === '/api/sales/year-end' && req.method === 'GET') {
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 200, { configured: false, sale: null, items: [] });
+        const sale = await getYearEndSale(db);
+        if (!sale) return sendJson(res, 200, { configured: true, sale: null, items: [] });
+
+        const slugs = (sale.items || []).map((i) => i.slug);
+        const prodRows = slugs.length
+          ? await db.collection('products').find({ slug: { $in: slugs } }).toArray()
+          : [];
+        const items = prodRows.map((p) => {
+          const pricing = computeEffectiveProductPricing(p, sale);
+          return {
+            ...p,
+            _id: String(p._id),
+            regularPrice: pricing.regularPrice,
+            salePrice: pricing.onSale ? pricing.effectivePrice : null,
+            effectivePrice: pricing.effectivePrice,
+            onSale: pricing.onSale,
+            discountPercent: pricing.discountPercent,
+            saleTitle: pricing.saleTitle,
+          };
+        });
+        return sendJson(res, 200, { configured: true, sale, items });
+      } catch {
+        return sendJson(res, 500, { error: 'Failed to load year-end sale.' });
+      }
+    }
+
+    if (urlPath === '/api/sales/year-end' && req.method === 'POST') {
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        const body = await readJsonBody(req, 128 * 1024);
+        const sale = await upsertYearEndSale(db, body);
+        return sendJson(res, 200, { ok: true, sale });
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: err.message || 'Failed to save year-end sale.' });
       }
     }
 

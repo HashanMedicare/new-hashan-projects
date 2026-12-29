@@ -9,12 +9,30 @@ import { apiUrl } from '../lib/apiBase';
 
 export default function HomePage() {
   const [projectCategories, setProjectCategories] = useState([]);
+  const [activeSale, setActiveSale] = useState(null);
+  const [saleItems, setSaleItems] = useState([]);
+  const [secondHandItems, setSecondHandItems] = useState([]);
 
   useEffect(() => {
     fetch(apiUrl('/api/project-categories'))
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data && Array.isArray(data.categories)) setProjectCategories(data.categories.slice(0, 6));
+      })
+      .catch(() => {});
+    fetch(apiUrl('/api/sales/year-end'))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.sale?.status === 'active') {
+          setActiveSale(data.sale);
+          setSaleItems(Array.isArray(data.items) ? data.items.slice(0, 8) : []);
+        }
+      })
+      .catch(() => {});
+    fetch(apiUrl('/api/second-hand'))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.products)) setSecondHandItems(data.products.slice(0, 4));
       })
       .catch(() => {});
   }, []);
@@ -115,6 +133,63 @@ export default function HomePage() {
                 ))}
               </div>
             </div>
+          )}
+        </div>
+      </section>
+
+      {/* Year-End Sale (shown only when active) */}
+      {activeSale && saleItems.length > 0 && (
+        <section className="border-t border-rose-200 bg-rose-50/50 py-12 sm:py-14">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <span className="inline-flex rounded-full bg-rose-600 px-3 py-1 text-xs font-bold uppercase tracking-wider text-white">
+                  {activeSale.title || 'Year-End Sale'}
+                </span>
+                <h2 className="mt-2 font-display text-2xl font-bold text-navy-900 sm:text-3xl">
+                  Limited-time offers on selected components
+                </h2>
+              </div>
+              <Link to="/products" className="text-sm font-semibold text-rose-700 hover:underline">
+                View all products →
+              </Link>
+            </div>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {saleItems.map((product) => (
+                <ProductCard key={product.slug} product={product} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Second-hand Components */}
+      <section className="border-t border-slate-200 bg-amber-50/40 py-12 sm:py-14">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <span className="text-xs font-semibold uppercase tracking-wider text-amber-800">
+                Pre-Owned &amp; Tested
+              </span>
+              <h2 className="mt-1 font-display text-2xl font-bold text-navy-900 sm:text-3xl">
+                Second-hand Components
+              </h2>
+            </div>
+            <Link to="/second-hand" className="text-sm font-semibold text-amber-800 hover:underline">
+              Browse second-hand components →
+            </Link>
+          </div>
+          {secondHandItems.length > 0 ? (
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {secondHandItems.map((product) => (
+                <ProductCard key={product.slug} product={product} />
+              ))}
+            </div>
+          ) : (
+            <p className="mt-4 text-sm text-slate-600">
+              Tested second-hand components with separate stock and condition grades appear here when
+              listed. <Link to="/second-hand" className="font-semibold text-electric-600 underline">View Second-Hand page</Link>.
+            </p>
           )}
         </div>
       </section>
