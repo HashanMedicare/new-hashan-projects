@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, PencilRuler, CircuitBoard } from 'lucide-react'
 import { categories, products } from '../data/products'
-import { useLiveCatalogState } from '../services/liveCatalog'
+import { getMergedCatalogList, useLiveCatalogState } from '../services/liveCatalog'
 import './showcase.css'
 
 const departments = [
@@ -13,17 +13,8 @@ const departments = [
 ]
 
 export default function Showcase() {
-  const { liveMap } = useLiveCatalogState()
-  const mergedList = liveMap && liveMap.size > 0
-    ? (() => {
-        const seen = new Set(products.map(p => p.slug))
-        const extra = []
-        for (const [slug, lp] of liveMap.entries()) {
-          if (!seen.has(slug) && lp.publishStatus !== 'pending_review') extra.push(lp)
-        }
-        return [...products, ...extra]
-      })()
-    : products
+  const { liveMap, liveStatus } = useLiveCatalogState()
+  const mergedList = getMergedCatalogList(products, liveMap, liveStatus)
 
   return (
     <>

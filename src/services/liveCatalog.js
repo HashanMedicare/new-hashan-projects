@@ -117,6 +117,26 @@ export function getStockBadgeInfo(product) {
   };
 }
 
+export function getMergedCatalogList(baseProducts, liveMap, liveStatus = 'live') {
+  if (!liveMap || liveMap.size === 0) return baseProducts;
+  const seen = new Set(baseProducts.map((p) => p.slug));
+  const mergedBase = baseProducts.map((p) => mergeLiveProduct(p, liveMap, liveStatus));
+  const extra = [];
+  for (const [slug, lp] of liveMap.entries()) {
+    if (!seen.has(slug) && lp.publishStatus !== 'pending_review') {
+      extra.push(mergeLiveProduct(lp, liveMap, liveStatus));
+    }
+  }
+  return [...mergedBase, ...extra];
+}
+
+export function getLiveCategoryList(baseCategories, mergedList) {
+  return baseCategories.map((c) => ({
+    ...c,
+    count: mergedList.filter((p) => Array.isArray(p.categories) && p.categories.includes(c.slug)).length,
+  }));
+}
+
 export function useLiveProductMap() {
   const [state, setState] = useState(() => ({
     liveMap: cachedMap,

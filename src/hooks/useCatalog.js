@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { categories, products as baseProducts } from '../data/products.js'
 import { maxPrice, readFilters, selectProducts } from '../services/catalog.js'
-import { mergeLiveProduct, useLiveCatalogState } from '../services/liveCatalog.js'
+import { getLiveCategoryList, getMergedCatalogList, mergeLiveProduct, useLiveCatalogState } from '../services/liveCatalog.js'
 
 export default function useCatalog() {
   const [params, setParams] = useSearchParams()
@@ -45,8 +45,11 @@ export default function useCatalog() {
     return true
   })
 
+  const mergedAll = getMergedCatalogList(baseProducts, liveMap, liveStatus)
+  const liveCategories = getLiveCategoryList(categories, mergedAll)
+
   return {
-    ...filters, categories, maxPrice,
+    ...filters, categories: liveCategories, maxPrice,
     conditionFilter,
     onConditionChange: value => update({ condition: value === 'all' ? null : value }),
     products: combined,

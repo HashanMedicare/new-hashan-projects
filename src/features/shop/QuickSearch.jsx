@@ -2,13 +2,16 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { products } from '../../data/products';
+import { getMergedCatalogList, useLiveCatalogState } from '../../services/liveCatalog';
 
 export default function QuickSearch() {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
+  const { liveMap, liveStatus } = useLiveCatalogState();
+  const allItems = getMergedCatalogList(products, liveMap, liveStatus);
   const clean = (s) => s.toLowerCase().replace(/[\s-]+/g, '');
-  const results = products.filter((p) => clean(p.name).includes(clean(q))).slice(0, 5);
+  const results = allItems.filter((p) => clean(p.name).includes(clean(q))).slice(0, 5);
   const close = () => {
     setOpen(false);
     setQ('');
@@ -34,7 +37,7 @@ export default function QuickSearch() {
           type="search"
           aria-label="Search products"
           className="min-w-0 flex-1 rounded-l-xl px-4 py-3 text-sm"
-          placeholder={'Search ' + products.length + ' components, from sensors to ESP32'}
+          placeholder={'Search ' + allItems.length + ' components, from sensors to ESP32'}
           value={q}
           onChange={(e) => {
             setQ(e.target.value);

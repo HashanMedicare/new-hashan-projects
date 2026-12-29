@@ -19,6 +19,8 @@ import { money } from './store';
 import { apiUrl } from '../../lib/apiBase';
 import {
   fetchLiveProductMap,
+  getLiveCategoryList,
+  getMergedCatalogList,
   getStockBadgeInfo,
   mergeLiveProduct,
   useLiveCatalogState,
@@ -46,6 +48,9 @@ export function StoreBar() {
   const { temporary } = useShop();
   const menu = useRef();
   const location = useLocation();
+  const { liveMap, liveStatus } = useLiveCatalogState();
+  const mergedList = getMergedCatalogList(products, liveMap, liveStatus);
+  const liveCategories = getLiveCategoryList(categories, mergedList);
   useEffect(() => {
     menu.current.open = false;
   }, [location]);
@@ -77,9 +82,9 @@ export function StoreBar() {
             </summary>
             <div className="store-menu">
               <Link to="/products">
-                All components <span>{products.length}</span>
+                All components <span>{mergedList.length}</span>
               </Link>
-              {categories.map((c) => (
+              {liveCategories.map((c) => (
                 <Link key={c.slug} to={'/products?category=' + c.slug}>
                   {c.name}
                   <span>{c.count}</span>
