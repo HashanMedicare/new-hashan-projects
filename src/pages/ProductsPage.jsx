@@ -1,10 +1,12 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search, SlidersHorizontal, PackageX, RotateCcw, X } from 'lucide-react';
 import useCatalog from '../hooks/useCatalog';
+import { products as allProducts } from '../data/products';
 import { siteInfo } from '../data/siteInfo';
 import ProductCard from '../components/products/ProductCard';
 import ProductFilters, { SORT_OPTIONS } from '../components/products/ProductFilters';
+import { getRecentSlugs } from '../services/recentlyViewed';
 
 export default function ProductsPage() {
   const [searchParams] = useSearchParams();
@@ -46,6 +48,15 @@ export default function ProductsPage() {
     Array.isArray(priceRange) && (priceRange[0] > 0 || priceRange[1] < maxPrice);
   const hasActiveFilters =
     Boolean(query.trim()) || selectedCategory !== 'all' || stockOnly || hasPriceFilter;
+
+  const recentlyViewed = useMemo(
+    () =>
+      getRecentSlugs()
+        .map((s) => allProducts.find((p) => p.slug === s))
+        .filter(Boolean)
+        .slice(0, 4),
+    []
+  );
 
   return (
     <div className="min-h-[70vh] bg-surface py-10 sm:py-12">
@@ -254,6 +265,43 @@ export default function ProductsPage() {
             )}
           </div>
         </div>
+
+        {recentlyViewed.length > 0 && (
+          <section className="mt-14 border-t border-slate-200 pt-10" aria-labelledby="recent-heading">
+            <h2 id="recent-heading" className="font-display text-xl font-bold text-navy-900">
+              Recently Viewed
+            </h2>
+            <ul className="mt-5 grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 lg:gap-5">
+              {recentlyViewed.map((item) => (
+                <li key={item.id || item.slug}>
+                  <Link
+                    to={`/products/${item.slug}`}
+                    className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs transition hover:border-electric-500/40 hover:shadow-md"
+                  >
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-surface p-1.5">
+                      {item.image && (
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          loading="lazy"
+                          className="h-full w-full object-contain mix-blend-multiply"
+                        />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate font-display text-sm font-semibold text-navy-900">
+                        {item.name}
+                      </p>
+                      <p className="text-xs font-bold tabular-nums text-electric-700">
+                        {item.formattedPrice}
+                      </p>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </div>
   );

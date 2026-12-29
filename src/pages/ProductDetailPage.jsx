@@ -1,17 +1,59 @@
-import { ProductActions } from '../features/shop/Shop';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Cpu, Mail, MessageSquare, CheckCircle2, XCircle } from 'lucide-react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Cpu,
+  FileText,
+  Mail,
+  MessageSquare,
+  Star,
+  X,
+  XCircle,
+  ZoomIn,
+} from 'lucide-react';
 import { products, categories } from '../data/products';
 import { siteInfo } from '../data/siteInfo';
+import { ProductActions } from '../features/shop/Shop';
 import ProductCard from '../components/products/ProductCard';
 import MissingInfoNotice from '../components/common/MissingInfoNotice';
+import { getRecentSlugs, recordRecentSlug } from '../services/recentlyViewed';
 
 export default function ProductDetailPage() {
   const { slug } = useParams();
   const [imgError, setImgError] = useState(false);
+  const [activeImgIdx, setActiveImgIdx] = useState(0);
+  const [zoomOpen, setZoomOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState('specs');
 
   const product = (products || []).find((p) => p.slug === slug);
+
+  useEffect(() => {
+    setImgError(false);
+    setActiveImgIdx(0);
+    setZoomOpen(false);
+    setActiveTab('specs');
+    if (product?.slug) {
+      recordRecentSlug(product.slug);
+    }
+  }, [product?.slug]);
+
+  useEffect(() => {
+    if (!zoomOpen) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setZoomOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [zoomOpen]);
+
+  const recentlyViewed = useMemo(() => {
+    const slugs = getRecentSlugs().filter((s) => s !== slug);
+    return slugs
+      .map((s) => products.find((p) => p.slug === s))
+      .filter(Boolean)
+      .slice(0, 4);
+  }, [slug]);
 
   if (!product) {
     return (
@@ -31,6 +73,14 @@ export default function ProductDetailPage() {
     );
   }
 
+  const galleryImages = useMemo(() => {
+    if (Array.isArray(product.images) && product.images.length > 0) return product.images;
+    return product.image ? [product.image] : [];
+  }, [product]);
+
+  const activeImage = galleryImages[activeImgIdx] || null;
+  const hasImage = Boolean(activeImage) && !imgError;
+
   const priceLabel =
     product.formattedPrice ||
     (typeof product.price === 'number' ? `₹${product.price.toFixed(2)}` : 'Price on enquiry');
@@ -46,8 +96,6 @@ export default function ProductDetailPage() {
         (p.categories || []).some((c) => (product.categories || []).includes(c))
     )
     .slice(0, 4);
-
-  const hasImage = Boolean(product.image) && !imgError;
 
   return (
     <div className="bg-white py-10 sm:py-14">
@@ -76,16 +124,27 @@ export default function ProductDetailPage() {
         </div>
 
         <div className="grid gap-10 lg:grid-cols-12">
-          {/* Product Image */}
+          {/* Product Image & Gallery */}
           <div className="lg:col-span-6">
-            <div className="flex aspect-square max-h-80 w-full items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-surface p-6 sm:max-h-none sm:rounded-3xl sm:p-8">
+            <div className="group relative flex aspect-square max-h-80 w-full items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-surface p-6 sm:max-h-none sm:rounded-3xl sm:p-8">
               {hasImage ? (
-                <img
-                  src={product.image}
-                  alt={product.name}
-                  onError={() => setImgError(true)}
-                  className="h-full w-full object-contain mix-blend-multiply"
-                />
+                <>
+                  <img
+                    src={activeImage}
+                    alt={product.name}
+                    onError={() => setImgError(true)}
+                    className="h-full w-full object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-105"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setZoomOpen(true)}
+                    aria-label={`Zoom image of ${product.name}`}
+                    className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-semibold text-navy-900 shadow-xs transition hover:border-electric-600 hover:text-electric-700"
+                  >
+                    <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
+                    Zoom
+                  </button>
+                </>
               ) : (
                 <div className="flex flex-col items-center gap-3 text-slate-400">
                   <Cpu className="h-16 w-16 stroke-[1.25]" aria-hidden="true" />
@@ -93,6 +152,29 @@ export default function ProductDetailPage() {
                 </div>
               )}
             </div>
+
+            {galleryImages.length > 1 && (
+              <div className="mt-3 flex gap-2.5 overflow-x-auto pb-1">
+                {galleryImages.map((src, idx) => (
+                  <button
+                    key={src}
+                    type="button"
+                    onClick={() => {
+                      setActiveImgIdx(idx);
+                      setImgError(false);
+                    }}
+                    aria-label={`View image ${idx + 1} of ${product.name}`}
+                    className={`h-16 w-16 shrink-0 overflow-hidden rounded-xl border bg-surface p-1.5 transition ${
+                      idx === activeImgIdx
+                        ? 'border-electric-600 ring-2 ring-electric-600/20'
+                        : 'border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <img src={src} alt="" className="h-full w-full object-contain" />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Product Details */}
@@ -103,7 +185,7 @@ export default function ProductDetailPage() {
                   <Link
                     key={cat.slug}
                     to={`/products?category=${encodeURIComponent(cat.slug)}`}
-                    className="rounded-full bg-electric-50 px-3 py-1 text-xs font-semibold text-electric-600 hover:bg-electric-100"
+                    className="rounded-full bg-electric-50 px-3 py-1 text-xs font-semibold text-electric-700 hover:bg-electric-100"
                   >
                     {cat.name}
                   </Link>
@@ -116,14 +198,16 @@ export default function ProductDetailPage() {
             </h1>
 
             <div className="mt-5 flex flex-wrap items-center gap-4 border-y border-slate-200 py-4">
-              <span className="font-display text-3xl font-bold text-navy-900">{priceLabel}</span>
+              <span className="font-display text-3xl font-bold tabular-nums text-navy-900">
+                {priceLabel}
+              </span>
 
               {typeof product.isInStock === 'boolean' && (
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
                     product.isInStock
-                      ? 'bg-teal-50 text-teal-700 ring-1 ring-teal-600/20'
-                      : 'bg-slate-100 text-slate-600 ring-1 ring-slate-300'
+                      ? 'bg-teal-50 text-teal-800 ring-1 ring-teal-600/20'
+                      : 'bg-slate-100 text-slate-700 ring-1 ring-slate-300'
                   }`}
                 >
                   {product.isInStock ? (
@@ -141,30 +225,16 @@ export default function ProductDetailPage() {
               )}
             </div>
 
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-3 text-xs text-slate-600">
               Price and stock as of {siteInfo.catalogSnapshotDate}. Please confirm before ordering.
             </p>
 
             {product.description && (
               <p className="mt-5 leading-relaxed text-slate-700">{product.description}</p>
             )}
-            {product.specs?.length ? (
-                <dl className="mt-3 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-surface">
-                  {product.specs.map((spec) => (
-                    <div key={spec.label} className="grid grid-cols-3 gap-4 px-4 py-3 text-sm">
-                      <dt className="font-medium text-slate-600">{spec.label}</dt>
-                      <dd className="col-span-2 font-medium text-navy-900">{spec.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-            ) : (
-              <MissingInfoNotice
-                className="mt-5"
-                description="Specifications are not listed. Ask us about dimensions, connections or compatibility with your project."
-              />
-            )}
 
             <ProductActions product={product} />
+
             {/* Enquiry Actions */}
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <Link
@@ -185,19 +255,76 @@ export default function ProductDetailPage() {
               </a>
             </div>
 
-            <div className="mt-6 rounded-2xl border border-slate-200 bg-surface p-4 text-sm text-slate-700">
-              <p className="font-semibold text-navy-900">Building a student or lab project?</p>
-              <p className="mt-1 text-slate-600">
-                Include your full component list on the{' '}
-                <Link to="/contact" className="font-semibold text-electric-700 hover:underline">
-                  Contact page
-                </Link>{' '}
-                or call{' '}
-                <a href={siteInfo.phoneHref} className="font-semibold text-navy-900 hover:underline">
-                  {siteInfo.phoneDisplay}
-                </a>{' '}
-                to confirm stock before ordering.
-              </p>
+            {/* Structured Technical Info Tabs */}
+            <div className="mt-8 border-t border-slate-200 pt-6">
+              <div className="flex flex-wrap gap-2" role="tablist" aria-label="Product technical details">
+                {[
+                  { id: 'specs', label: 'Specifications' },
+                  { id: 'datasheet', label: 'Datasheet & Pinout' },
+                  { id: 'reviews', label: 'Customer Reviews' },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === t.id}
+                    onClick={() => setActiveTab(t.id)}
+                    className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                      activeTab === t.id
+                        ? 'bg-navy-900 text-white'
+                        : 'border border-slate-200 bg-surface text-slate-700 hover:border-electric-600'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-4">
+                {activeTab === 'specs' &&
+                  (product.specs?.length ? (
+                    <dl className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-surface">
+                      {product.specs.map((spec) => (
+                        <div key={spec.label} className="grid grid-cols-3 gap-4 px-4 py-3 text-sm">
+                          <dt className="font-medium text-slate-600">{spec.label}</dt>
+                          <dd className="col-span-2 font-medium text-navy-900">{spec.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : (
+                    <MissingInfoNotice description="Specifications are not listed yet. Ask our team about dimensions, operating voltage, pinout, or project compatibility." />
+                  ))}
+
+                {activeTab === 'datasheet' && (
+                  <div className="space-y-3">
+                    {product.datasheetUrl ? (
+                      <a
+                        href={product.datasheetUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-surface px-4 py-3 text-sm font-semibold text-electric-700 hover:border-electric-600"
+                      >
+                        <FileText className="h-4 w-4" aria-hidden="true" />
+                        Download Datasheet (PDF)
+                      </a>
+                    ) : (
+                      <MissingInfoNotice description="Datasheet PDF and pinout diagram are not yet uploaded for this item. Contact Hashan Projects if you need pinout or wiring guidance." />
+                    )}
+                  </div>
+                )}
+
+                {activeTab === 'reviews' && (
+                  <div className="rounded-2xl border border-slate-200 bg-surface p-4 text-sm text-slate-600">
+                    <div className="flex items-center gap-2 font-semibold text-navy-900">
+                      <Star className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                      <span>Customer Reviews</span>
+                    </div>
+                    <p className="mt-1">
+                      No verified customer reviews have been published for this component yet.
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -213,7 +340,75 @@ export default function ProductDetailPage() {
             </div>
           </section>
         )}
+
+        {/* Recently Viewed */}
+        {recentlyViewed.length > 0 && (
+          <section className="mt-14 border-t border-slate-200 pt-12" aria-labelledby="detail-recent-heading">
+            <h2 id="detail-recent-heading" className="font-display text-2xl font-bold text-navy-900">
+              Recently Viewed
+            </h2>
+            <ul className="mt-6 grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 lg:gap-5">
+              {recentlyViewed.map((item) => (
+                <li key={item.id || item.slug}>
+                  <Link
+                    to={`/products/${item.slug}`}
+                    className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-surface p-3.5 shadow-xs transition hover:border-electric-500/40 hover:bg-white hover:shadow-md"
+                  >
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white p-1.5">
+                      {item.image && (
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          loading="lazy"
+                          className="h-full w-full object-contain mix-blend-multiply"
+                        />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate font-display text-sm font-semibold text-navy-900">
+                        {item.name}
+                      </p>
+                      <p className="text-xs font-bold tabular-nums text-electric-700">
+                        {item.formattedPrice}
+                      </p>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
+
+      {/* Image Zoom Lightbox */}
+      {zoomOpen && hasImage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/80 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Zoomed image of ${product.name}`}
+          onClick={() => setZoomOpen(false)}
+        >
+          <div
+            className="relative max-h-[90vh] max-w-2xl overflow-hidden rounded-3xl bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setZoomOpen(false)}
+              aria-label="Close zoom"
+              className="absolute right-4 top-4 rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-100"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <img
+              src={activeImage}
+              alt={product.name}
+              className="max-h-[75vh] w-full object-contain"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
