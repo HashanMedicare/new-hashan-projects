@@ -1,6 +1,11 @@
+import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createSuggestions } from './suggestions.mjs';
 import { createApiMiddleware } from './api.mjs';
+
+if (existsSync('.env.local') && typeof process.loadEnvFile === 'function') {
+  process.loadEnvFile('.env.local');
+}
 
 const port = Number(process.env.PORT || 8787);
 const api = createApiMiddleware(process.env);
