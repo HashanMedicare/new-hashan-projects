@@ -111,7 +111,7 @@ export function createApiMiddleware(env = process.env) {
           .collection('products')
           .find({})
           .sort({ createdAt: -1, name: 1 })
-          .limit(200)
+          .limit(1000)
           .toArray();
         return sendJson(res, 200, {
           configured: true,

@@ -57,7 +57,13 @@ export default function ProductCard({ product }) {
               className={`h-1.5 w-1.5 rounded-full ${inStock ? 'bg-teal-600' : 'bg-slate-400'}`}
               aria-hidden="true"
             />
-            {inStock ? 'In Stock' : 'Out of Stock'}
+            {inStock
+              ? typeof product?.stockQty === 'number'
+                ? `In Stock (${product.stockQty} left)`
+                : 'In Stock'
+              : typeof product?.stockQty === 'number'
+              ? 'Out of Stock (0 left)'
+              : 'Out of Stock'}
           </span>
         )}
       </Link>

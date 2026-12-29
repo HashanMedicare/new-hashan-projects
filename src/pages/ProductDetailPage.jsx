@@ -18,6 +18,7 @@ import { ProductActions } from '../features/shop/Shop';
 import ProductCard from '../components/products/ProductCard';
 import MissingInfoNotice from '../components/common/MissingInfoNotice';
 import { getRecentSlugs, recordRecentSlug } from '../services/recentlyViewed';
+import { mergeLiveProduct, useLiveProductMap } from '../services/liveCatalog';
 
 export default function ProductDetailPage() {
   const { slug } = useParams();
@@ -26,7 +27,9 @@ export default function ProductDetailPage() {
   const [zoomOpen, setZoomOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('specs');
 
-  const product = (products || []).find((p) => p.slug === slug);
+  const liveMap = useLiveProductMap();
+  const baseProduct = (products || []).find((p) => p.slug === slug) || liveMap?.get(slug);
+  const product = mergeLiveProduct(baseProduct, liveMap);
 
   useEffect(() => {
     setImgError(false);
@@ -237,12 +240,14 @@ export default function ProductDetailPage() {
                   {product.isInStock ? (
                     <>
                       <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      In Stock
+                      {typeof product.stockQty === 'number'
+                        ? `In Stock · ${product.stockQty} left`
+                        : 'In Stock'}
                     </>
                   ) : (
                     <>
                       <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                      Out of Stock
+                      {typeof product.stockQty === 'number' ? 'Out of Stock · 0 left' : 'Out of Stock'}
                     </>
                   )}
                 </span>

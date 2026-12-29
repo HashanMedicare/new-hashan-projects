@@ -17,6 +17,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import InventoryIntegrationPanel from '../components/admin/InventoryIntegrationPanel';
+import { mergeLiveProduct } from '../services/liveCatalog';
 import { categories, products } from '../data/products';
 import { siteInfo } from '../data/siteInfo';
 import { apiUrl } from '../lib/apiBase';
@@ -44,6 +45,7 @@ export default function AdminPage() {
   const [adminRole, setAdminRole] = useState('Super Admin');
   const [bulkEnquiries, setBulkEnquiries] = useState([]);
   const [customComponents, setCustomComponents] = useState([]);
+  const [liveProductsMap, setLiveProductsMap] = useState(() => new Map());
   const [customProjects, setCustomProjects] = useState([]);
   const [catalogSearch, setCatalogSearch] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
@@ -78,11 +80,13 @@ export default function AdminPage() {
 
   const filteredBaseCatalog = useMemo(() => {
     const q = catalogSearch.trim().toLowerCase();
-    if (!q) return products.slice(0, 20);
-    return products
-      .filter((p) => p.name.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q))
-      .slice(0, 30);
-  }, [catalogSearch]);
+    const list = !q
+      ? products.slice(0, 20)
+      : products
+          .filter((p) => p.name.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q))
+          .slice(0, 30);
+    return list.map((p) => mergeLiveProduct(p, liveProductsMap));
+  }, [catalogSearch, liveProductsMap]);
 
   async function refreshMongoData() {
     try {
@@ -102,6 +106,11 @@ export default function AdminPage() {
         const pd = await pRes.json();
         if (Array.isArray(pd.products)) {
           setCustomComponents(pd.products.filter((item) => item.source === 'admin'));
+          const map = new Map();
+          for (const item of pd.products) {
+            if (item?.slug) map.set(item.slug, item);
+          }
+          setLiveProductsMap(map);
         }
       }
       if (prRes.ok) {
@@ -648,7 +657,13 @@ export default function AdminPage() {
                               <p className="font-semibold text-navy-900">{item.name}</p>
                               <p className="text-xs text-slate-500">
                                 {item.formattedPrice || 'Price on enquiry'} &middot;{' '}
-                                {item.isInStock ? 'In Stock' : 'Out of Stock'}
+                                {item.isInStock
+                                  ? typeof item.stockQty === 'number'
+                                    ? `In Stock · ${item.stockQty} left`
+                                    : 'In Stock'
+                                  : typeof item.stockQty === 'number'
+                                  ? 'Out of Stock · 0 left'
+                                  : 'Out of Stock'}
                               </p>
                             </div>
                             <button
@@ -710,7 +725,13 @@ export default function AdminPage() {
                                     : 'bg-slate-100 text-slate-600'
                                 }`}
                               >
-                                {item.isInStock ? 'In Stock' : 'Out of Stock'}
+                                {item.isInStock
+                                  ? typeof item.stockQty === 'number'
+                                    ? `In Stock · ${item.stockQty} left`
+                                    : 'In Stock'
+                                  : typeof item.stockQty === 'number'
+                                  ? 'Out of Stock · 0 left'
+                                  : 'Out of Stock'}
                               </span>
                             </td>
                             <td className="py-2.5 text-xs text-slate-500">{item.slug}</td>
