@@ -49,32 +49,14 @@ export default function Navbar() {
         {/* Brand */}
         <Link
           to="/"
-          className="flex shrink-0 items-center gap-2.5 text-navy-900 focus-visible:rounded-lg"
+          className="flex shrink-0 items-center focus-visible:rounded-lg"
           onClick={() => setMobileOpen(false)}
         >
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-navy-900 text-white shadow-sm">
-            <svg
-              viewBox="0 0 24 24"
-              className="h-5 w-5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <rect x="7" y="7" width="10" height="10" rx="2" className="stroke-teal-300" />
-              <path d="M12 2v5M12 17v5M2 12h5M17 12h5M5 5l2.5 2.5M16.5 16.5L19 19M19 5l-2.5 2.5M7.5 16.5L5 19" />
-            </svg>
-          </span>
-          <div className="leading-tight">
-            <span className="block font-display text-base font-bold tracking-tight text-navy-900 sm:text-lg">
-              {siteInfo.brandName}
-            </span>
-            <span className="hidden text-[11px] font-medium tracking-wide text-slate-500 sm:block">
-              Electronics &amp; Kits
-            </span>
-          </div>
+          <img
+            src="/logo.png"
+            alt={siteInfo.brandName}
+            className="h-9 w-auto object-contain sm:h-11"
+          />
         </Link>
 
         <QuickSearch />

@@ -9,25 +9,15 @@ export default function Footer() {
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-5 lg:gap-10">
           {/* Brand */}
           <div className="sm:col-span-2 lg:col-span-2">
-            <Link to="/" className="inline-flex items-center gap-2.5 text-white">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-electric-600 text-white">
-                <svg
-                  viewBox="0 0 24 24"
-                  className="h-5 w-5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <rect x="7" y="7" width="10" height="10" rx="2" />
-                  <path d="M12 2v5M12 17v5M2 12h5M17 12h5" />
-                </svg>
-              </span>
-              <span className="font-display text-lg font-bold tracking-tight">
-                {siteInfo.brandName}
-              </span>
+            <Link
+              to="/"
+              className="inline-flex items-center rounded-xl bg-white px-3.5 py-2 shadow-xs"
+            >
+              <img
+                src="/logo.png"
+                alt={siteInfo.brandName}
+                className="h-9 w-auto object-contain"
+              />
             </Link>
             <p className="mt-4 max-w-md text-sm leading-relaxed text-slate-400">
               {siteInfo.heroDescription}
