@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { products } from '../data/products';
 import { siteInfo } from '../data/siteInfo';
+import { apiUrl } from '../lib/apiBase';
 
 export default function BulkEnquiryPage() {
   const [customerName, setCustomerName] = useState('');
@@ -103,7 +104,7 @@ export default function BulkEnquiryPage() {
     }
     setSubmitting(true);
     try {
-      const res = await fetch('/api/bulk-enquiries', {
+      const res = await fetch(apiUrl('/api/bulk-enquiries'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

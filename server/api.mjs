@@ -39,13 +39,160 @@ export function createApiMiddleware(env = process.env) {
     const urlPath = (req.url || '').split('?')[0];
 
     if (urlPath === '/api/health' && req.method === 'GET') {
+      const configured = isMongoConfigured(env);
+      let connected = false;
+      if (configured) {
+        try {
+          const db = await getDb(env);
+          if (db) {
+            await db.command({ ping: 1 });
+            connected = true;
+          }
+        } catch {
+          connected = false;
+        }
+      }
       return sendJson(res, 200, {
         ok: true,
-        mongoConfigured: isMongoConfigured(env),
+        mongoConfigured: configured,
+        mongoConnected: connected,
         dbName: (env.MONGODB_DB || 'hashan_projects').trim(),
       });
     }
 
+    // MongoDB Products (Components)
+    if (urlPath === '/api/products' && req.method === 'GET') {
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 200, { configured: false, products: [] });
+        const rows = await db
+          .collection('products')
+          .find({})
+          .sort({ createdAt: -1, name: 1 })
+          .limit(200)
+          .toArray();
+        return sendJson(res, 200, {
+          configured: true,
+          products: rows.map((r) => ({ ...r, _id: String(r._id) })),
+        });
+      } catch {
+        return sendJson(res, 500, { error: 'Failed to load products from MongoDB.' });
+      }
+    }
+
+    if (urlPath === '/api/products' && req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req);
+        const name = typeof body.name === 'string' ? body.name.trim() : '';
+        const slug = typeof body.slug === 'string' ? body.slug.trim() : '';
+        if (!name || !slug || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
+          return sendJson(res, 400, { error: 'Valid component name and slug are required.' });
+        }
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+
+        const doc = {
+          id: slug,
+          name,
+          slug,
+          price: typeof body.price === 'number' && Number.isFinite(body.price) ? body.price : null,
+          formattedPrice: typeof body.formattedPrice === 'string' ? body.formattedPrice : null,
+          isInStock: Boolean(body.isInStock),
+          inventoryStatus: body.isInStock ? 'in_stock' : 'out_of_stock',
+          categories: Array.isArray(body.categories) ? body.categories.filter((c) => typeof c === 'string') : [],
+          image: typeof body.image === 'string' && body.image.trim() ? body.image.trim() : null,
+          description: typeof body.description === 'string' && body.description.trim() ? body.description.trim() : null,
+          specs: null,
+          source: 'admin',
+          createdAt: new Date(),
+        };
+        await db.collection('products').updateOne({ slug }, { $set: doc }, { upsert: true });
+        return sendJson(res, 201, { ok: true, product: doc });
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: 'Failed to save component.' });
+      }
+    }
+
+    if (urlPath.startsWith('/api/products/') && req.method === 'DELETE') {
+      try {
+        const slug = decodeURIComponent(urlPath.slice('/api/products/'.length));
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        await db.collection('products').deleteOne({ slug });
+        return sendJson(res, 200, { ok: true });
+      } catch {
+        return sendJson(res, 500, { error: 'Failed to delete component.' });
+      }
+    }
+
+    // MongoDB Ready-Made Projects
+    if (urlPath === '/api/projects' && req.method === 'GET') {
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 200, { configured: false, projects: [] });
+        const rows = await db
+          .collection('projects')
+          .find({ verifiedByClient: true })
+          .sort({ createdAt: -1 })
+          .limit(100)
+          .toArray();
+        return sendJson(res, 200, {
+          configured: true,
+          projects: rows.map((r) => ({ ...r, _id: String(r._id) })),
+        });
+      } catch {
+        return sendJson(res, 500, { error: 'Failed to load projects from MongoDB.' });
+      }
+    }
+
+    if (urlPath === '/api/projects' && req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req);
+        const title = typeof body.title === 'string' ? body.title.trim() : '';
+        const slug = typeof body.slug === 'string' ? body.slug.trim() : '';
+        if (!title || !slug || slug === 'custom' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
+          return sendJson(res, 400, { error: 'Valid project title and slug are required.' });
+        }
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+
+        const doc = {
+          id: slug,
+          slug,
+          title,
+          category: typeof body.category === 'string' && body.category.trim() ? body.category.trim() : null,
+          description: typeof body.description === 'string' && body.description.trim() ? body.description.trim() : null,
+          priceINR: typeof body.priceINR === 'number' && Number.isFinite(body.priceINR) ? body.priceINR : null,
+          availability: typeof body.availability === 'string' && body.availability.trim() ? body.availability.trim() : null,
+          images: Array.isArray(body.images) ? body.images.filter((i) => typeof i === 'string') : [],
+          objectives: Array.isArray(body.objectives) ? body.objectives : [],
+          features: Array.isArray(body.features) ? body.features : [],
+          applications: Array.isArray(body.applications) ? body.applications : [],
+          components: Array.isArray(body.components) ? body.components : [],
+          deliverables: Array.isArray(body.deliverables) ? body.deliverables : [],
+          verifiedByClient: true,
+          createdAt: new Date(),
+        };
+        await db.collection('projects').updateOne({ slug }, { $set: doc }, { upsert: true });
+        return sendJson(res, 201, { ok: true, project: doc });
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: 'Failed to save project.' });
+      }
+    }
+
+    if (urlPath.startsWith('/api/projects/') && req.method === 'DELETE') {
+      try {
+        const slug = decodeURIComponent(urlPath.slice('/api/projects/'.length));
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        await db.collection('projects').deleteOne({ slug });
+        return sendJson(res, 200, { ok: true });
+      } catch {
+        return sendJson(res, 500, { error: 'Failed to delete project.' });
+      }
+    }
+
+    // MongoDB Bulk Enquiries
     if (urlPath === '/api/bulk-enquiries' && req.method === 'POST') {
       try {
         const body = await readJsonBody(req);

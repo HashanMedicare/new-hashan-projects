@@ -1,31 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import {
   AlertCircle,
   BarChart3,
   Boxes,
   CheckCircle2,
   Cpu,
+  Database,
   ExternalLink,
   Layers,
-  Lock,
   LogOut,
   Plus,
   Search,
   Settings,
-  ShieldAlert,
   Trash2,
 } from 'lucide-react';
-import { getFirebaseAuth, isFirebaseConfigured } from '../lib/firebase';
 import { categories, products } from '../data/products';
 import { siteInfo } from '../data/siteInfo';
-import {
-  addFirestoreComponent,
-  addFirestoreProject,
-  deleteFirestoreItem,
-  fetchFirestoreCollection,
-} from '../services/firebaseCatalog';
+import { apiUrl } from '../lib/apiBase';
 
 function slugify(value) {
   return String(value || '')
@@ -43,17 +35,12 @@ function splitLines(value) {
 }
 
 export default function AdminPage() {
-  const [user, setUser] = useState(null);
+  const [mongoHealth, setMongoHealth] = useState({ checking: true, mongoConnected: false });
   const [demoMode, setDemoMode] = useState(false);
-  const [authLoading, setAuthLoading] = useState(isFirebaseConfigured);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [authError, setAuthError] = useState('');
 
   const [activeTab, setActiveTab] = useState('overview');
   const [adminRole, setAdminRole] = useState('Super Admin');
   const [bulkEnquiries, setBulkEnquiries] = useState([]);
-  const [mongoHealth, setMongoHealth] = useState(null);
   const [customComponents, setCustomComponents] = useState([]);
   const [customProjects, setCustomProjects] = useState([]);
   const [catalogSearch, setCatalogSearch] = useState('');
@@ -95,77 +82,45 @@ export default function AdminPage() {
       .slice(0, 30);
   }, [catalogSearch]);
 
-  useEffect(() => {
-    if (!isFirebaseConfigured) return;
-    const auth = getFirebaseAuth();
-    if (!auth) {
-      setAuthLoading(false);
-      return;
-    }
-    const unsub = onAuthStateChanged(auth, (nextUser) => {
-      setUser(nextUser);
-      setAuthLoading(false);
-    });
-    return () => unsub();
-  }, []);
-
-  async function refreshLists() {
-    if (!isFirebaseConfigured || !user) return;
+  async function refreshMongoData() {
     try {
-      const [comps, projs] = await Promise.all([
-        fetchFirestoreCollection('components'),
-        fetchFirestoreCollection('projects'),
+      const [hRes, pRes, prRes, eRes] = await Promise.all([
+        fetch(apiUrl('/api/health')),
+        fetch(apiUrl('/api/products')),
+        fetch(apiUrl('/api/projects')),
+        fetch(apiUrl('/api/bulk-enquiries')),
       ]);
-      setCustomComponents(comps);
-      setCustomProjects(projs);
-    } catch (err) {
-      setSubmitError(err?.message || 'Could not load Firestore items. Check Firestore rules.');
+      const h = hRes.ok ? await hRes.json() : null;
+      if (h && typeof h.mongoConnected === 'boolean') {
+        setMongoHealth({ checking: false, ...h });
+      } else {
+        setMongoHealth({ checking: false, mongoConnected: false });
+      }
+      if (pRes.ok) {
+        const pd = await pRes.json();
+        if (Array.isArray(pd.products)) {
+          setCustomComponents(pd.products.filter((item) => item.source === 'admin'));
+        }
+      }
+      if (prRes.ok) {
+        const prd = await prRes.json();
+        if (Array.isArray(prd.projects)) setCustomProjects(prd.projects);
+      }
+      if (eRes.ok) {
+        const ed = await eRes.json();
+        if (Array.isArray(ed.enquiries)) setBulkEnquiries(ed.enquiries);
+      }
+    } catch {
+      setMongoHealth({ checking: false, mongoConnected: false });
     }
   }
 
   useEffect(() => {
-    if (user) refreshLists();
-  }, [user]);
-
-  useEffect(() => {
-    fetch('/api/health')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setMongoHealth(d))
-      .catch(() => setMongoHealth(null));
-    fetch('/api/bulk-enquiries')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.enquiries) setBulkEnquiries(d.enquiries);
-      })
-      .catch(() => {});
+    refreshMongoData();
   }, []);
 
-  async function handleLogin(e) {
-    e.preventDefault();
-    setAuthError('');
-    if (!isFirebaseConfigured) {
-      setAuthError('Firebase is not configured yet.');
-      return;
-    }
-    const auth = getFirebaseAuth();
-    try {
-      await signInWithEmailAndPassword(auth, email.trim(), password);
-      setPassword('');
-    } catch (err) {
-      setAuthError(err?.message || 'Sign-in failed. Check your email and password.');
-    }
-  }
-
-  async function handleLogout() {
-    if (demoMode) {
-      setDemoMode(false);
-      setStatusMsg('');
-      setSubmitError('');
-      return;
-    }
-    const auth = getFirebaseAuth();
-    if (auth) await signOut(auth);
-  }
+  const isLiveMongo = Boolean(mongoHealth?.mongoConnected);
+  const dashboardOpen = isLiveMongo || demoMode;
 
   async function handleAddComponent(e) {
     e.preventDefault();
@@ -198,26 +153,31 @@ export default function AdminPage() {
         categories: compCategory ? [compCategory] : [],
         image: compImage.trim() || null,
         description: compDescription.trim() || null,
-        specs: null,
       };
-      if (demoMode && !isFirebaseConfigured) {
-        setCustomComponents((prev) => [{ firestoreId: `demo-${Date.now()}`, ...payload }, ...prev]);
+      if (!isLiveMongo) {
+        setCustomComponents((prev) => [payload, ...prev]);
         setCompName('');
         setCompSlug('');
         setCompPrice('');
         setCompImage('');
         setCompDescription('');
-        setStatusMsg(`Added component "${name}" to local preview (not saved to Firestore).`);
+        setStatusMsg(`Added "${name}" to local preview (MongoDB API not connected on this host).`);
         return;
       }
-      await addFirestoreComponent(payload);
+      const res = await fetch(apiUrl('/api/products'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to save component to MongoDB.');
       setCompName('');
       setCompSlug('');
       setCompPrice('');
       setCompImage('');
       setCompDescription('');
-      setStatusMsg(`Added component "${name}" to Firestore.`);
-      await refreshLists();
+      setStatusMsg(`Saved component "${name}" to MongoDB.`);
+      await refreshMongoData();
     } catch (err) {
       setSubmitError(err?.message || 'Failed to save component.');
     } finally {
@@ -257,8 +217,8 @@ export default function AdminPage() {
         components: splitLines(projComponents),
         deliverables: splitLines(projDeliverables),
       };
-      if (demoMode && !isFirebaseConfigured) {
-        setCustomProjects((prev) => [{ firestoreId: `demo-${Date.now()}`, ...payload }, ...prev]);
+      if (!isLiveMongo) {
+        setCustomProjects((prev) => [payload, ...prev]);
         setProjTitle('');
         setProjSlug('');
         setProjCategory('');
@@ -270,10 +230,16 @@ export default function AdminPage() {
         setProjApplications('');
         setProjComponents('');
         setProjDeliverables('');
-        setStatusMsg(`Added project "${title}" to local preview (not saved to Firestore).`);
+        setStatusMsg(`Added "${title}" to local preview (MongoDB API not connected on this host).`);
         return;
       }
-      await addFirestoreProject(payload);
+      const res = await fetch(apiUrl('/api/projects'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to save project to MongoDB.');
       setProjTitle('');
       setProjSlug('');
       setProjCategory('');
@@ -285,8 +251,8 @@ export default function AdminPage() {
       setProjApplications('');
       setProjComponents('');
       setProjDeliverables('');
-      setStatusMsg(`Added project "${title}" to Firestore.`);
-      await refreshLists();
+      setStatusMsg(`Saved project "${title}" to MongoDB.`);
+      await refreshMongoData();
     } catch (err) {
       setSubmitError(err?.message || 'Failed to save project.');
     } finally {
@@ -294,28 +260,26 @@ export default function AdminPage() {
     }
   }
 
-  async function handleDelete(colName, firestoreId) {
+  async function handleDelete(type, slug) {
     setStatusMsg('');
     setSubmitError('');
-    if (demoMode && !isFirebaseConfigured) {
-      if (colName === 'components') {
-        setCustomComponents((prev) => prev.filter((item) => item.firestoreId !== firestoreId));
-      } else {
-        setCustomProjects((prev) => prev.filter((item) => item.firestoreId !== firestoreId));
-      }
+    if (!isLiveMongo) {
+      if (type === 'products') setCustomComponents((prev) => prev.filter((i) => i.slug !== slug));
+      else setCustomProjects((prev) => prev.filter((i) => i.slug !== slug));
       setStatusMsg('Removed from local preview.');
       return;
     }
     try {
-      await deleteFirestoreItem(colName, firestoreId);
-      setStatusMsg('Item removed.');
-      await refreshLists();
+      const res = await fetch(apiUrl(`/api/${type}/${encodeURIComponent(slug)}`), {
+        method: 'DELETE',
+      });
+      if (!res.ok) throw new Error('Delete failed.');
+      setStatusMsg('Removed from MongoDB.');
+      await refreshMongoData();
     } catch (err) {
       setSubmitError(err?.message || 'Failed to delete item.');
     }
   }
-
-  const isSignedIn = Boolean(user) || (demoMode && !isFirebaseConfigured);
 
   return (
     <div className="min-h-[75vh] bg-surface py-10 sm:py-14">
@@ -330,131 +294,70 @@ export default function AdminPage() {
             </h1>
           </div>
 
-          {isSignedIn && (
-            <div className="flex flex-wrap items-center gap-3">
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-                  user
-                    ? 'bg-teal-50 text-teal-800 ring-1 ring-teal-600/20'
-                    : 'bg-amber-50 text-amber-900 ring-1 ring-amber-300'
-                }`}
-              >
-                {user ? `Signed in: ${user.email}` : 'Local Preview Mode'}
-              </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                isLiveMongo
+                  ? 'bg-teal-50 text-teal-800 ring-1 ring-teal-600/20'
+                  : 'bg-amber-50 text-amber-900 ring-1 ring-amber-300'
+              }`}
+            >
+              <Database className="h-3.5 w-3.5" aria-hidden="true" />
+              {mongoHealth.checking
+                ? 'Checking MongoDB…'
+                : isLiveMongo
+                  ? `MongoDB Connected (${mongoHealth.dbName})`
+                  : 'Static Preview (MongoDB API offline)'}
+            </span>
+            {demoMode && !isLiveMongo && (
               <button
                 type="button"
-                onClick={handleLogout}
+                onClick={() => setDemoMode(false)}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-50"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                {user ? 'Sign out' : 'Exit preview'}
+                Exit preview
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
-        {!isFirebaseConfigured && (
+        {!mongoHealth.checking && !isLiveMongo && (
           <div
             className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950"
             role="status"
           >
-            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
+            <Database className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
             <div>
-              <p className="font-semibold">Firebase is not configured yet</p>
+              <p className="font-semibold">MongoDB API server is not reachable from this host</p>
               <p className="mt-1 text-amber-900">
-                Add your Firebase Web App credentials (
-                <code className="rounded bg-amber-100 px-1 py-0.5 text-xs">VITE_FIREBASE_*</code>) to{' '}
-                <code className="rounded bg-amber-100 px-1 py-0.5 text-xs">.env.local</code>, enable
-                Email/Password Authentication in Firebase Console, and deploy{' '}
-                <code className="rounded bg-amber-100 px-1 py-0.5 text-xs">firestore.rules</code>{' '}
-                to persist changes to Firestore.
+                Your MongoDB Atlas cluster (<code className="rounded bg-amber-100 px-1 py-0.5 text-xs">hashan_projects</code>) is configured in{' '}
+                <code className="rounded bg-amber-100 px-1 py-0.5 text-xs">.env.local</code> for local{' '}
+                <code className="rounded bg-amber-100 px-1 py-0.5 text-xs">npm run dev</code> /{' '}
+                <code className="rounded bg-amber-100 px-1 py-0.5 text-xs">node server/start.mjs</code>. To connect the live Cloudflare Pages site to MongoDB, deploy{' '}
+                <code className="rounded bg-amber-100 px-1 py-0.5 text-xs">server/start.mjs</code> to a Node host and set{' '}
+                <code className="rounded bg-amber-100 px-1 py-0.5 text-xs">VITE_API_BASE_URL</code>.
               </p>
             </div>
           </div>
         )}
 
-        {authLoading ? (
-          <p className="mt-8 text-sm text-slate-600" role="status">
-            Checking authentication…
-          </p>
-        ) : !isSignedIn ? (
-          /* Admin Sign-In Form */
+        {!dashboardOpen && !mongoHealth.checking ? (
           <div className="mt-8 max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
-            <div className="flex items-center gap-2.5 text-navy-900">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-electric-50 text-electric-700">
-                <Lock className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div>
-                <h2 className="font-display text-lg font-bold">Admin Sign In</h2>
-                <p className="text-xs text-slate-600">Authenticated via Firebase Auth</p>
-              </div>
-            </div>
-
-            {authError && (
-              <div
-                className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900"
-                role="alert"
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{authError}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleLogin} className="mt-5 space-y-4">
-              <div>
-                <label htmlFor="admin-email" className="block text-sm font-medium text-navy-900">
-                  Admin Email
-                </label>
-                <input
-                  id="admin-email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  disabled={!isFirebaseConfigured}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="hashanprojects@gmail.com"
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-surface px-3.5 py-2.5 text-sm text-slate-900 disabled:cursor-not-allowed disabled:opacity-60 focus:border-electric-600 focus:bg-white focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="admin-password" className="block text-sm font-medium text-navy-900">
-                  Password
-                </label>
-                <input
-                  id="admin-password"
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  disabled={!isFirebaseConfigured}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-surface px-3.5 py-2.5 text-sm text-slate-900 disabled:cursor-not-allowed disabled:opacity-60 focus:border-electric-600 focus:bg-white focus:outline-none"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={!isFirebaseConfigured}
-                className="w-full rounded-xl bg-electric-600 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-electric-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
-              >
-                {isFirebaseConfigured ? 'Sign In to Admin Dashboard' : 'Configure Firebase First'}
-              </button>
-
-              {!isFirebaseConfigured && (
-                <button
-                  type="button"
-                  onClick={() => setDemoMode(true)}
-                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 text-sm font-semibold text-navy-900 transition hover:border-electric-600 hover:bg-electric-50"
-                >
-                  Open Temporary Local Preview (UI Only)
-                </button>
-              )}
-            </form>
+            <h2 className="font-display text-lg font-bold text-navy-900">Admin Preview</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Open the Admin Dashboard in local preview mode to test adding components, projects,
+              and inspecting the 95-item catalog.
+            </p>
+            <button
+              type="button"
+              onClick={() => setDemoMode(true)}
+              className="mt-5 w-full rounded-xl bg-electric-600 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-electric-700"
+            >
+              Open Admin Dashboard (Preview)
+            </button>
           </div>
         ) : (
-          /* Authenticated / Preview Admin Dashboard */
           <div className="mt-8 space-y-6">
             {/* KPI Summary Cards */}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -466,7 +369,7 @@ export default function AdminPage() {
                   {products.length + customComponents.length}
                 </p>
                 <p className="mt-1 text-xs text-slate-600">
-                  {products.length} static + {customComponents.length} added
+                  {products.length} base + {customComponents.length} admin-added
                 </p>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
@@ -486,7 +389,7 @@ export default function AdminPage() {
                   {customProjects.length}
                 </p>
                 <p className="mt-1 text-xs text-slate-600">
-                  {user ? 'Stored in Firestore' : 'Local preview only'}
+                  {isLiveMongo ? 'Stored in MongoDB' : 'Local preview only'}
                 </p>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
@@ -496,7 +399,9 @@ export default function AdminPage() {
                 <p className="mt-2 font-display text-2xl font-bold text-navy-900">
                   {categories.length}
                 </p>
-                <p className="mt-1 text-xs text-slate-600">Snapshot {siteInfo.catalogSnapshotDate}</p>
+                <p className="mt-1 text-xs text-slate-600">
+                  Snapshot {siteInfo.catalogSnapshotDate}
+                </p>
               </div>
             </div>
 
@@ -510,24 +415,24 @@ export default function AdminPage() {
                   { id: 'enquiries', label: 'Bulk Enquiries', icon: Layers },
                   { id: 'settings', label: 'Integrations & Roles', icon: Settings },
                 ].map((tab) => {
-                const Icon = tab.icon;
-                const active = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
-                      active
-                        ? 'bg-navy-900 text-white'
-                        : 'border border-slate-200 bg-white text-slate-700 hover:border-electric-600'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                    {tab.label}
-                  </button>
-                );
-              })}
+                  const Icon = tab.icon;
+                  const active = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                        active
+                          ? 'bg-navy-900 text-white'
+                          : 'border border-slate-200 bg-white text-slate-700 hover:border-electric-600'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                      {tab.label}
+                    </button>
+                  );
+                })}
               </div>
               <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
                 Role View:
@@ -727,13 +632,13 @@ export default function AdminPage() {
                     </h2>
                     {customComponents.length === 0 ? (
                       <p className="mt-3 text-sm text-slate-600">
-                        No components added via Admin yet.
+                        No admin-added components yet.
                       </p>
                     ) : (
                       <ul className="mt-4 divide-y divide-slate-100">
                         {customComponents.map((item) => (
                           <li
-                            key={item.firestoreId}
+                            key={item.slug}
                             className="flex items-center justify-between gap-2 py-2.5 text-sm"
                           >
                             <div>
@@ -745,7 +650,7 @@ export default function AdminPage() {
                             </div>
                             <button
                               type="button"
-                              onClick={() => handleDelete('components', item.firestoreId)}
+                              onClick={() => handleDelete('products', item.slug)}
                               aria-label={`Delete ${item.name}`}
                               className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700"
                             >
@@ -959,7 +864,7 @@ export default function AdminPage() {
                     <ul className="mt-4 divide-y divide-slate-100">
                       {customProjects.map((item) => (
                         <li
-                          key={item.firestoreId}
+                          key={item.slug}
                           className="flex items-center justify-between gap-2 py-2.5 text-sm"
                         >
                           <div>
@@ -971,7 +876,7 @@ export default function AdminPage() {
                           </div>
                           <button
                             type="button"
-                            onClick={() => handleDelete('projects', item.firestoreId)}
+                            onClick={() => handleDelete('projects', item.slug)}
                             aria-label={`Delete ${item.title}`}
                             className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700"
                           >
@@ -1044,34 +949,17 @@ export default function AdminPage() {
                     <div>
                       <p className="font-semibold text-navy-900">MongoDB Database</p>
                       <p className="text-xs text-slate-600">
-                        Configured via MONGODB_URI &amp; MONGODB_DB in .env.local
+                        Cluster: cluster0.eavlc4t.mongodb.net &middot; DB: hashan_projects
                       </p>
                     </div>
                     <span
                       className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                        mongoHealth?.mongoConfigured
+                        isLiveMongo
                           ? 'bg-teal-50 text-teal-800'
                           : 'bg-amber-50 text-amber-900'
                       }`}
                     >
-                      {mongoHealth?.mongoConfigured ? 'Connected' : 'Awaiting MONGODB_URI'}
-                    </span>
-                  </li>
-                  <li className="flex flex-wrap items-center justify-between gap-2 py-3">
-                    <div>
-                      <p className="font-semibold text-navy-900">Firebase Auth &amp; Firestore</p>
-                      <p className="text-xs text-slate-600">
-                        Configured via VITE_FIREBASE_* keys in .env.local
-                      </p>
-                    </div>
-                    <span
-                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                        isFirebaseConfigured
-                          ? 'bg-teal-50 text-teal-800'
-                          : 'bg-amber-50 text-amber-900'
-                      }`}
-                    >
-                      {isFirebaseConfigured ? 'Configured' : 'Awaiting credentials'}
+                      {isLiveMongo ? 'Connected' : 'API server offline'}
                     </span>
                   </li>
                   <li className="flex flex-wrap items-center justify-between gap-2 py-3">
