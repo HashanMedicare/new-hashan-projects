@@ -201,6 +201,27 @@ export function createApiMiddleware(env = process.env) {
       }
     }
 
+    if (urlPath.startsWith('/api/products/') && urlPath.endsWith('/image') && req.method === 'PATCH') {
+      try {
+        const slug = decodeURIComponent(
+          urlPath.slice('/api/products/'.length, -'/image'.length)
+        );
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        const body = await readJsonBody(req);
+        const image = typeof body.image === 'string' && body.image.trim() ? body.image.trim() : null;
+        if (!image) return sendJson(res, 400, { error: 'Valid image URL is required.' });
+        const resUpdate = await db.collection('products').updateOne(
+          { slug },
+          { $set: { image, images: [image], updatedAt: new Date() } }
+        );
+        if (!resUpdate.matchedCount) return sendJson(res, 404, { error: 'Product not found.' });
+        return sendJson(res, 200, { ok: true, slug, image });
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: 'Failed to update product image.' });
+      }
+    }
+
     if (urlPath.startsWith('/api/products/') && req.method === 'DELETE') {
       try {
         const slug = decodeURIComponent(urlPath.slice('/api/products/'.length));

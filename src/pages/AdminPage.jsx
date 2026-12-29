@@ -50,6 +50,7 @@ export default function AdminPage() {
   const [bulkEnquiries, setBulkEnquiries] = useState([]);
   const [customComponents, setCustomComponents] = useState([]);
   const [liveProductsMap, setLiveProductsMap] = useState(() => new Map());
+  const [imageEdits, setImageEdits] = useState({});
   const [customProjects, setCustomProjects] = useState([]);
   const [catalogSearch, setCatalogSearch] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
@@ -285,6 +286,27 @@ export default function AdminPage() {
       setSubmitError(err?.message || 'Failed to save project.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleSaveProductImage(slug) {
+    const image = (imageEdits[slug] || '').trim();
+    if (!image) {
+      setStatusMsg('Enter a valid image URL first.');
+      return;
+    }
+    try {
+      const res = await fetch(apiUrl(`/api/products/${encodeURIComponent(slug)}/image`), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to update image.');
+      setStatusMsg(`Updated image for ${slug}.`);
+      await refreshMongoData();
+    } catch (err) {
+      setStatusMsg(err.message);
     }
   }
 
@@ -729,6 +751,7 @@ export default function AdminPage() {
                           <th className="py-2 pr-4">Name</th>
                           <th className="py-2 pr-4">Price</th>
                           <th className="py-2 pr-4">Stock</th>
+                          <th className="py-2 pr-4">Image URL</th>
                           <th className="py-2">Slug</th>
                         </tr>
                       </thead>
@@ -753,6 +776,30 @@ export default function AdminPage() {
                                   ? 'Out of Stock · 0 left'
                                   : 'Out of Stock'}
                               </span>
+                            </td>
+                            <td className="py-2.5 pr-4">
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="url"
+                                  value={imageEdits[item.slug] ?? item.image ?? ''}
+                                  onChange={(e) =>
+                                    setImageEdits((prev) => ({
+                                      ...prev,
+                                      [item.slug]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="https://… image URL"
+                                  aria-label={`Image URL for ${item.name}`}
+                                  className="w-40 rounded-lg border border-slate-200 px-2 py-1 text-xs"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveProductImage(item.slug)}
+                                  className="rounded-lg bg-navy-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-navy-800"
+                                >
+                                  Save
+                                </button>
+                              </div>
                             </td>
                             <td className="py-2.5 text-xs text-slate-500">{item.slug}</td>
                           </tr>
