@@ -42,30 +42,33 @@ export function ShopProvider({ children }) {
     setState(next);
     setNotice(message);
   }
-  function toggle(type, slug, label) {
-    const next = update(state, { type, slug });
+  function toggle(type, slug, label, product = null) {
+    const next = update(state, { type, slug, product });
     if (next === state)
       return setNotice('Compare up to ' + limit + ' components. Remove one to add another.');
+    const labelName = catalogue.get(slug)?.name || product?.name || slug;
     save(
       next,
-      catalogue.get(slug).name + (next[type].includes(slug) ? ' added to ' : ' removed from ') + label,
+      labelName + (next[type].includes(slug) ? ' added to ' : ' removed from ') + label,
     );
   }
-  function add(slug, quantity = 1) {
-    const next = update(state, { type: 'add', slug, quantity });
+  function add(slug, quantity = 1, product = null) {
+    const next = update(state, { type: 'add', slug, quantity, product });
     if (next === state) return;
     const capped = (state.cart[slug] || 0) + quantity > maxQuantity;
+    const labelName = catalogue.get(slug)?.name || product?.name || slug;
     save(
       next,
       capped
         ? 'Maximum of ' + maxQuantity + ' per component.'
-        : catalogue.get(slug).name + ' added to cart',
+        : labelName + ' added to cart',
     );
   }
   function setQuantity(slug, quantity) {
+    const labelName = catalogue.get(slug)?.name || slug;
     save(
       update(state, { type: 'set', slug, quantity }),
-      quantity ? '' : catalogue.get(slug).name + ' removed from cart',
+      quantity ? '' : labelName + ' removed from cart',
     );
   }
   return (
@@ -75,8 +78,8 @@ export function ShopProvider({ children }) {
         temporary,
         add,
         setQuantity,
-        toggleWish: (slug) => toggle('wishlist', slug, 'wishlist'),
-        toggleCompare: (slug) => toggle('comparison', slug, 'comparison'),
+        toggleWish: (slug, product = null) => toggle('wishlist', slug, 'wishlist', product),
+        toggleCompare: (slug, product = null) => toggle('comparison', slug, 'comparison', product),
       }}
     >
       {children}
@@ -132,7 +135,7 @@ export function ProductActions({ product }) {
           aria-disabled={disableCart}
           className={`quote-button ${disableCart ? 'cursor-not-allowed opacity-50' : ''}`}
           aria-label={(isUnavailable ? 'Stock unavailable: ' : 'Add to cart: ') + name}
-          onClick={() => !disableCart && add(slug)}
+          onClick={() => !disableCart && add(slug, 1, product)}
         >
           <ShoppingCart size={16} />
           {isUnavailable ? 'Stock unavailable' : 'Add to cart'}
@@ -146,7 +149,7 @@ export function ProductActions({ product }) {
         aria-pressed={saved}
         aria-label={'Wishlist ' + name}
         title={saved ? 'Remove from wishlist' : 'Save to wishlist'}
-        onClick={() => toggleWish(slug)}
+        onClick={() => toggleWish(slug, product)}
       >
         <Heart size={18} fill={saved ? 'currentColor' : 'none'} />
       </button>
@@ -155,7 +158,7 @@ export function ProductActions({ product }) {
         aria-pressed={compared}
         aria-label={'Compare ' + name}
         title={compared ? 'Remove from comparison' : 'Compare component'}
-        onClick={() => toggleCompare(slug)}
+        onClick={() => toggleCompare(slug, product)}
       >
         <Scale size={18} />
       </button>

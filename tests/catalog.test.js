@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { categories, products } from '../src/data/products.js'
 import { readFilters, selectProducts, maxPrice, getSortComparator } from '../src/services/catalog.js'
 import { sortWithUnavailableLast } from '../src/services/liveCatalog.js'
+import { empty, restore, update } from '../src/features/shop/store.js'
 import { siteInfo } from '../src/data/siteInfo.js'
 
 const search = query => selectProducts(readFilters(new URLSearchParams(query)))
@@ -81,4 +82,29 @@ test('sortWithUnavailableLast moves out-of-stock and stock-unavailable products 
     priceAscOrder.map((p) => p.slug),
     ['avail-cheap', 'avail-expensive', 'offline', 'unverified', 'oos']
   )
+})
+
+test('live MongoDB-only products can be added to cart, wishlist, comparison, and restored', () => {
+  const liveOnlyProduct = {
+    slug: 'live-only-18650-cell',
+    name: 'Live Only 18650 Li-Ion Cell',
+    price: 180,
+    formattedPrice: '₹180',
+    isInStock: true,
+    stockQty: 14,
+  }
+
+  let state = update(empty, { type: 'add', slug: liveOnlyProduct.slug, quantity: 2, product: liveOnlyProduct })
+  assert.equal(state.cart[liveOnlyProduct.slug], 2)
+
+  state = update(state, { type: 'wishlist', slug: liveOnlyProduct.slug, product: liveOnlyProduct })
+  assert.deepEqual(state.wishlist, [liveOnlyProduct.slug])
+
+  state = update(state, { type: 'comparison', slug: liveOnlyProduct.slug, product: liveOnlyProduct })
+  assert.deepEqual(state.comparison, [liveOnlyProduct.slug])
+
+  const restored = restore(JSON.stringify(state))
+  assert.equal(restored.cart[liveOnlyProduct.slug], 2)
+  assert.deepEqual(restored.wishlist, [liveOnlyProduct.slug])
+  assert.deepEqual(restored.comparison, [liveOnlyProduct.slug])
 })

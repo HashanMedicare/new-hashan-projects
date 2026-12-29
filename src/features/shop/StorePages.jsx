@@ -154,14 +154,18 @@ function Frame({ title, children, empty }) {
 
 export function Wishlist() {
   const { wishlist } = useShop();
+  const { liveMap, liveStatus } = useLiveCatalogState();
+  const items = wishlist
+    .map((s) => mergeLiveProduct(catalogue.get(s) || liveMap?.get(s), liveMap, liveStatus))
+    .filter(Boolean);
   return (
-    <Frame title="Wishlist" empty={!wishlist.length && 'Save parts with the heart on any component.'}>
+    <Frame title="Wishlist" empty={!items.length && 'Save parts with the heart on any component.'}>
       <p className="mb-5">
         Saved in this browser. Add parts to your enquiry or compare them side by side.
       </p>
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {wishlist.map((s) => (
-          <ProductCard key={s} product={catalogue.get(s)} />
+        {items.map((p) => (
+          <ProductCard key={p.slug} product={p} />
         ))}
       </div>
     </Frame>
@@ -170,7 +174,10 @@ export function Wishlist() {
 
 export function Compare() {
   const { comparison, toggleCompare } = useShop();
-  const items = comparison.map((s) => catalogue.get(s));
+  const { liveMap, liveStatus } = useLiveCatalogState();
+  const items = comparison
+    .map((s) => mergeLiveProduct(catalogue.get(s) || liveMap?.get(s), liveMap, liveStatus))
+    .filter(Boolean);
   const rows = [
     ['Listed price', (p) => p.formattedPrice],
     ['Availability', (p) => (p.isInStock ? 'In stock' : 'Out of stock')],
@@ -178,7 +185,7 @@ export function Compare() {
       'Category',
       (p) =>
         categories
-          .filter((c) => p.categories.includes(c.slug))
+          .filter((c) => (p.categories || []).includes(c.slug))
           .map((c) => c.name)
           .join(', ') || 'Unassigned',
     ],

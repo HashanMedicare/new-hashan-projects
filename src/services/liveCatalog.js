@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiUrl } from '../lib/apiBase.js';
+import { registerCatalogueProducts } from '../features/shop/store.js';
 
 let cachedMap = null;
 let cachedSale = null;
@@ -16,6 +17,7 @@ export async function fetchLiveProductMap({ force = false } = {}) {
       .then((data) => {
         const map = new Map();
         if (data && data.configured && Array.isArray(data.products)) {
+          registerCatalogueProducts(data.products);
           for (const item of data.products) {
             if (item && item.slug) map.set(item.slug, item);
           }

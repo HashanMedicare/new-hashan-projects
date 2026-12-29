@@ -7,17 +7,29 @@ export const maxQuantity = 100;
 export const storageKey = 'hashan.shop.v1';
 export const empty = { wishlist: [], comparison: [], cart: {} };
 
+export function registerCatalogueProducts(list) {
+  if (!Array.isArray(list)) return;
+  for (const item of list) {
+    if (item && item.slug) {
+      const existing = catalogue.get(item.slug);
+      catalogue.set(item.slug, existing ? { ...existing, ...item } : item);
+    }
+  }
+}
+
+const isValidSlug = (slug) => typeof slug === 'string' && /^[a-z0-9-]+$/i.test(slug);
+
 export function restore(raw) {
   try {
     const data = JSON.parse(raw);
     const list = (value) =>
-      Array.isArray(value) ? [...new Set(value.filter((slug) => catalogue.has(slug)))] : [];
+      Array.isArray(value) ? [...new Set(value.filter((slug) => isValidSlug(slug)))] : [];
     return {
       wishlist: list(data.wishlist),
       comparison: list(data.comparison).slice(0, limit),
       cart: Object.fromEntries(
         Object.entries(data.cart ?? {}).filter(
-          ([slug, q]) => catalogue.has(slug) && Number.isInteger(q) && q > 0 && q <= maxQuantity,
+          ([slug, q]) => isValidSlug(slug) && Number.isInteger(q) && q > 0 && q <= maxQuantity,
         ),
       ),
     };
@@ -26,8 +38,12 @@ export function restore(raw) {
   }
 }
 
-export function update(state, { type, slug, quantity = 1 }) {
-  if (!catalogue.has(slug)) return state;
+export function update(state, { type, slug, quantity = 1, product = null }) {
+  if (product && product.slug === slug) {
+    registerCatalogueProducts([product]);
+  }
+  const canRemove = type === 'set' && quantity === 0 && isValidSlug(slug);
+  if (!catalogue.has(slug) && !canRemove) return state;
   if (type === 'wishlist' || type === 'comparison') {
     const old = state[type];
     const next = old.includes(slug) ? old.filter((v) => v !== slug) : [...old, slug];
@@ -44,7 +60,9 @@ export function update(state, { type, slug, quantity = 1 }) {
 
 export const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
 export const linesFor = (cart) =>
-  Object.entries(cart).map(([slug, quantity]) => ({ product: catalogue.get(slug), quantity }));
+  Object.entries(cart)
+    .map(([slug, quantity]) => ({ product: catalogue.get(slug), quantity }))
+    .filter((line) => Boolean(line.product));
 
 export function quote(cart, notes = '') {
   const lines = linesFor(cart);
