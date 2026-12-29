@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, PencilRuler, CircuitBoard } from 'lucide-react'
 import { categories, products } from '../data/products'
+import { useLiveCatalogState } from '../services/liveCatalog'
 import './showcase.css'
 
 const departments = [
@@ -12,6 +13,18 @@ const departments = [
 ]
 
 export default function Showcase() {
+  const { liveMap } = useLiveCatalogState()
+  const mergedList = liveMap && liveMap.size > 0
+    ? (() => {
+        const seen = new Set(products.map(p => p.slug))
+        const extra = []
+        for (const [slug, lp] of liveMap.entries()) {
+          if (!seen.has(slug) && lp.publishStatus !== 'pending_review') extra.push(lp)
+        }
+        return [...products, ...extra]
+      })()
+    : products
+
   return (
     <>
       <section className="maker-hero" aria-labelledby="maker-title">
@@ -40,18 +53,19 @@ export default function Showcase() {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <h2 id="departments" className="text-xl font-bold tracking-tight text-navy-900 sm:text-3xl">Browse by category</h2>
           <Link to="/products" className="flex items-center gap-2 text-sm font-semibold text-electric-700 hover:underline">
-            View all <span className="hidden sm:inline">{products.length} products</span><ArrowRight size={17} aria-hidden="true" />
+            View all <span className="hidden sm:inline">{mergedList.length} products</span><ArrowRight size={17} aria-hidden="true" />
           </Link>
         </div>
         <div className="department-grid">
           {departments.map(([slug, label, sample, color]) => {
             const category = categories.find(item => item.slug === slug)
+            const liveCount = mergedList.filter(p => Array.isArray(p.categories) && p.categories.includes(slug)).length
             const product = products.find(item => item.slug === sample)
-            if (!category?.count) return null
+            if (!category?.count && !liveCount) return null
             return (
               <Link key={slug} to={'/products?category=' + slug} className="department" style={{ backgroundColor: color }}>
                 <span className="font-display text-[15px] font-semibold tracking-tight">{label}</span>
-                <span className="mt-0.5 text-xs text-slate-600">{category.count} products</span>
+                <span className="mt-0.5 text-xs text-slate-600">{liveCount || category.count} products</span>
                 <img src={product?.image} width="128" height="128" alt="" />
                 <ArrowUpRight size={18} aria-hidden="true" />
               </Link>
