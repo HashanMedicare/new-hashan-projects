@@ -1,5 +1,13 @@
 import { ObjectId } from 'mongodb';
 import { getDb, isMongoConfigured } from './db.mjs';
+import {
+  handleWebhookEvent,
+  isInventoryConfigured,
+  processOrderWithStockSync,
+  reconcileInventory,
+  retryFailedSyncJobs,
+  syncAllFromCentral,
+} from './inventorySync.mjs';
 
 const VALID_STATUSES = ['New', 'Reviewing', 'Quoted', 'Accepted', 'Rejected', 'Completed'];
 
@@ -9,7 +17,7 @@ function sendJson(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-function readJsonBody(req, limitBytes = 64 * 1024) {
+function readRawBody(req, limitBytes = 256 * 1024) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
@@ -22,21 +30,55 @@ function readJsonBody(req, limitBytes = 64 * 1024) {
       }
       chunks.push(chunk);
     });
-    req.on('end', () => {
-      try {
-        const text = Buffer.concat(chunks).toString('utf8');
-        resolve(text ? JSON.parse(text) : {});
-      } catch {
-        reject(Object.assign(new Error('Invalid JSON'), { status: 400 }));
-      }
-    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     req.on('error', reject);
   });
+}
+
+async function readJsonBody(req, limitBytes = 64 * 1024) {
+  const text = await readRawBody(req, limitBytes);
+  try {
+    return text ? JSON.parse(text) : {};
+  } catch {
+    throw Object.assign(new Error('Invalid JSON'), { status: 400 });
+  }
+}
+
+const ALLOWED_ORIGINS = new Set([
+  'https://new-hashan-projects.pages.dev',
+  'https://hashanprojects.in',
+  'https://www.hashanprojects.in',
+  'http://127.0.0.1:5173',
+  'http://localhost:5173',
+]);
+
+function applyCors(req, res, env) {
+  const origin = req.headers.origin;
+  const extraOrigin = (env.SITE_ORIGIN || '').trim().replace(/\/$/, '');
+  if (
+    origin &&
+    (ALLOWED_ORIGINS.has(origin) ||
+      (extraOrigin && origin === extraOrigin) ||
+      /^https:\/\/[a-z0-9-]+\.new-hashan-projects\.pages\.dev$/i.test(origin))
+  ) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  }
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-inventory-signature');
 }
 
 export function createApiMiddleware(env = process.env) {
   return async (req, res, next) => {
     const urlPath = (req.url || '').split('?')[0];
+    if (urlPath.startsWith('/api/')) {
+      applyCors(req, res, env);
+      if (req.method === 'OPTIONS') {
+        res.statusCode = 204;
+        res.end();
+        return;
+      }
+    }
 
     if (urlPath === '/api/health' && req.method === 'GET') {
       const configured = isMongoConfigured(env);
@@ -289,6 +331,188 @@ export function createApiMiddleware(env = process.env) {
         return sendJson(res, 200, { ok: true });
       } catch (err) {
         return sendJson(res, err.status || 500, { error: 'Failed to update enquiry.' });
+      }
+    }
+
+    // Central Inventory Integration Endpoints
+    if (urlPath === '/api/inventory/status' && req.method === 'GET') {
+      try {
+        const db = await getDb(env);
+        const configured = isInventoryConfigured(env);
+        if (!db) {
+          return sendJson(res, 200, {
+            configured,
+            dbConnected: false,
+            systemName: `Hashan Projects Inventory (${env.INVENTORY_API_ORIGIN || 'https://inventory.hashanprojects.in'})`,
+            apiUrl: configured ? env.INVENTORY_API_URL : null,
+            totalSynced: 0,
+            pendingReviewCount: 0,
+            pendingJobsCount: 0,
+            failedJobsCount: 0,
+            discrepanciesCount: 0,
+            lastSuccessfulSync: null,
+            settings: { syncIntervalMinutes: 15, autoSyncEnabled: true, autoPublishComplete: true },
+            logs: [],
+            discrepancies: [],
+            pendingProducts: [],
+          });
+        }
+
+        const [
+          totalSynced,
+          pendingReviewProducts,
+          pendingJobsCount,
+          failedJobsCount,
+          lastSuccessLog,
+          logs,
+          discrepancies,
+          settingsDoc,
+        ] = await Promise.all([
+          db.collection('products').countDocuments({ syncStatus: 'synced' }),
+          db.collection('products').find({ publishStatus: 'pending_review' }).sort({ updatedAt: -1 }).limit(50).toArray(),
+          db.collection('inventory_sync_jobs').countDocuments({ status: 'pending' }),
+          db.collection('inventory_sync_jobs').countDocuments({ status: 'failed' }),
+          db.collection('inventory_sync_logs').findOne({ status: { $in: ['success', 'partial'] } }, { sort: { createdAt: -1 } }),
+          db.collection('inventory_sync_logs').find({}).sort({ createdAt: -1 }).limit(20).toArray(),
+          db.collection('inventory_discrepancies').find({}).sort({ detectedAt: -1 }).limit(50).toArray(),
+          db.collection('inventory_settings').findOne({ _id: 'default' }),
+        ]);
+
+        return sendJson(res, 200, {
+          configured,
+          dbConnected: true,
+          systemName: `Hashan Projects Inventory (${env.INVENTORY_API_ORIGIN || 'https://inventory.hashanprojects.in'})`,
+          apiUrl: configured ? env.INVENTORY_API_URL : null,
+          webhookConfigured: Boolean(env.INVENTORY_WEBHOOK_SECRET),
+          totalSynced,
+          pendingReviewCount: pendingReviewProducts.length,
+          pendingJobsCount,
+          failedJobsCount,
+          discrepanciesCount: discrepancies.length,
+          lastSuccessfulSync: lastSuccessLog?.createdAt || null,
+          settings: settingsDoc
+            ? {
+                syncIntervalMinutes: settingsDoc.syncIntervalMinutes ?? 15,
+                autoSyncEnabled: settingsDoc.autoSyncEnabled !== false,
+                autoPublishComplete: settingsDoc.autoPublishComplete !== false,
+              }
+            : { syncIntervalMinutes: 15, autoSyncEnabled: true, autoPublishComplete: true },
+          logs: logs.map((l) => ({ ...l, _id: String(l._id) })),
+          discrepancies: discrepancies.map((d) => ({ ...d, _id: String(d._id) })),
+          pendingProducts: pendingReviewProducts.map((p) => ({ ...p, _id: String(p._id) })),
+        });
+      } catch {
+        return sendJson(res, 500, { error: 'Failed to load inventory integration status.' });
+      }
+    }
+
+    if (urlPath === '/api/inventory/sync' && req.method === 'POST') {
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        if (!isInventoryConfigured(env)) {
+          return sendJson(res, 400, { error: 'INVENTORY_API_URL is not configured on the server.' });
+        }
+        const result = await syncAllFromCentral(db, env, fetch, 'manual');
+        return sendJson(res, 200, { ok: true, result });
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: err.message || 'Manual sync failed.' });
+      }
+    }
+
+    if (urlPath === '/api/inventory/retry' && req.method === 'POST') {
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        const result = await retryFailedSyncJobs(db, env, fetch);
+        return sendJson(res, 200, { ok: true, result });
+      } catch (err) {
+        return sendJson(res, 500, { error: err.message || 'Retry failed.' });
+      }
+    }
+
+    if (urlPath === '/api/inventory/reconcile' && req.method === 'POST') {
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        if (!isInventoryConfigured(env)) {
+          return sendJson(res, 400, { error: 'INVENTORY_API_URL is not configured on the server.' });
+        }
+        const result = await reconcileInventory(db, env, fetch);
+        return sendJson(res, 200, { ok: true, result });
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: err.message || 'Reconciliation failed.' });
+      }
+    }
+
+    if (urlPath === '/api/inventory/settings' && req.method === 'POST') {
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        const body = await readJsonBody(req);
+        const doc = {
+          syncIntervalMinutes: Math.max(1, Math.min(1440, Number(body.syncIntervalMinutes) || 15)),
+          autoSyncEnabled: body.autoSyncEnabled !== false,
+          autoPublishComplete: body.autoPublishComplete !== false,
+          updatedAt: new Date(),
+        };
+        await db.collection('inventory_settings').updateOne(
+          { _id: 'default' },
+          { $set: doc },
+          { upsert: true }
+        );
+        return sendJson(res, 200, { ok: true, settings: doc });
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: 'Failed to save sync settings.' });
+      }
+    }
+
+    if (urlPath.startsWith('/api/inventory/products/') && urlPath.endsWith('/approve') && req.method === 'POST') {
+      try {
+        const slug = decodeURIComponent(
+          urlPath.slice('/api/inventory/products/'.length, -'/approve'.length)
+        );
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        const body = await readJsonBody(req);
+        const update = {
+          publishStatus: 'published',
+          updatedAt: new Date(),
+        };
+        if (typeof body.image === 'string' && body.image.trim()) update.image = body.image.trim();
+        if (typeof body.description === 'string' && body.description.trim()) {
+          update.description = body.description.trim();
+        }
+        const resUpdate = await db.collection('products').updateOne({ slug }, { $set: update });
+        if (!resUpdate.matchedCount) return sendJson(res, 404, { error: 'Product not found.' });
+        return sendJson(res, 200, { ok: true, slug });
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: 'Failed to approve product.' });
+      }
+    }
+
+    if (urlPath === '/api/inventory/webhook' && req.method === 'POST') {
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        const rawBody = await readRawBody(req);
+        const sig = req.headers['x-inventory-signature'] || '';
+        const result = await handleWebhookEvent(db, rawBody, String(sig), env);
+        return sendJson(res, 200, result);
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: err.message || 'Webhook processing failed.' });
+      }
+    }
+
+    if (urlPath === '/api/orders' && req.method === 'POST') {
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        const body = await readJsonBody(req);
+        const result = await processOrderWithStockSync(db, body, env, fetch);
+        return sendJson(res, result.duplicate ? 200 : 201, result);
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: err.message || 'Order processing failed.' });
       }
     }
 

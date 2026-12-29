@@ -11,10 +11,12 @@ import {
   Layers,
   LogOut,
   Plus,
+  RefreshCw,
   Search,
   Settings,
   Trash2,
 } from 'lucide-react';
+import InventoryIntegrationPanel from '../components/admin/InventoryIntegrationPanel';
 import { categories, products } from '../data/products';
 import { siteInfo } from '../data/siteInfo';
 import { apiUrl } from '../lib/apiBase';
@@ -411,6 +413,7 @@ export default function AdminPage() {
                 {[
                   { id: 'overview', label: 'Overview', icon: BarChart3 },
                   { id: 'components', label: 'Components', icon: Cpu },
+                  { id: 'inventory', label: 'Inventory Sync', icon: RefreshCw },
                   { id: 'projects', label: 'Ready-Made Projects', icon: Boxes },
                   { id: 'enquiries', label: 'Bulk Enquiries', icon: Layers },
                   { id: 'settings', label: 'Integrations & Roles', icon: Settings },
@@ -938,6 +941,8 @@ export default function AdminPage() {
                 )}
               </div>
             )}
+
+            {activeTab === 'inventory' && <InventoryIntegrationPanel isLiveMongo={isLiveMongo} />}
 
             {activeTab === 'settings' && (
               <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
