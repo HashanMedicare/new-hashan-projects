@@ -1,13 +1,22 @@
 import { ObjectId } from 'mongodb';
 import { getDb, isMongoConfigured } from './db.mjs';
 import {
+  confirmPaidOrderAndDeductStock,
   handleWebhookEvent,
   isInventoryConfigured,
   processOrderWithStockSync,
   reconcileInventory,
   retryFailedSyncJobs,
   syncAllFromCentral,
+  validateOrderItems,
 } from './inventorySync.mjs';
+import {
+  computePayuRequestHash,
+  getPayuActionUrl,
+  getPayuMode,
+  isPayuConfigured,
+  verifyPayuResponseHash,
+} from './payu.mjs';
 
 const VALID_STATUSES = ['New', 'Reviewing', 'Quoted', 'Accepted', 'Rejected', 'Completed'];
 
@@ -513,6 +522,159 @@ export function createApiMiddleware(env = process.env) {
         return sendJson(res, result.duplicate ? 200 : 201, result);
       } catch (err) {
         return sendJson(res, err.status || 500, { error: err.message || 'Order processing failed.' });
+      }
+    }
+
+    // PayU Hosted Checkout Endpoints (Test / Live)
+    if (urlPath === '/api/payments/payu/status' && req.method === 'GET') {
+      return sendJson(res, 200, {
+        configured: isPayuConfigured(env),
+        mode: getPayuMode(env),
+        actionUrl: getPayuActionUrl(env),
+      });
+    }
+
+    if (urlPath === '/api/payments/payu/initiate' && req.method === 'POST') {
+      try {
+        if (!isPayuConfigured(env)) {
+          return sendJson(res, 503, {
+            error: 'PayU is not configured yet (PAYU_MERCHANT_KEY / PAYU_MERCHANT_SALT missing).',
+          });
+        }
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+
+        const body = await readJsonBody(req);
+        const firstname = String(body.customerName || '').trim();
+        const email = String(body.email || '').trim();
+        const phone = String(body.phone || '').trim();
+        const items = Array.isArray(body.items) ? body.items : [];
+        if (!firstname || !email || !phone || items.length === 0) {
+          return sendJson(res, 400, {
+            error: 'Name, email, phone, and at least one cart item are required.',
+          });
+        }
+
+        const validatedLines = await validateOrderItems(db, items, env, fetch);
+        const total = validatedLines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
+        if (!(total > 0)) {
+          return sendJson(res, 400, { error: 'Order total must be greater than zero for online payment.' });
+        }
+
+        const txnid = `HP${Date.now()}${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+        const amount = total.toFixed(2);
+        const productinfo = `Hashan Projects (${validatedLines.length} item${validatedLines.length > 1 ? 's' : ''})`;
+        const key = env.PAYU_MERCHANT_KEY.trim();
+        const salt = env.PAYU_MERCHANT_SALT.trim();
+
+        const reqOrigin = typeof body.returnOrigin === 'string' && ALLOWED_ORIGINS.has(body.returnOrigin)
+          ? body.returnOrigin
+          : 'https://new-hashan-projects.pages.dev';
+
+        const host = req.headers.host || 'new-hashan-projects.vercel.app';
+        const proto = host.startsWith('127.0.0.1') || host.startsWith('localhost') ? 'http' : 'https';
+        const callbackUrl = `${proto}://${host}/api/payments/payu/callback`;
+
+        await db.collection('orders').insertOne({
+          idempotencyKey: txnid,
+          txnid,
+          customerName: firstname,
+          email,
+          phone,
+          contact: `${phone} / ${email}`,
+          items: validatedLines,
+          totalAmount: Number(amount),
+          status: 'pending_payment',
+          paymentStatus: 'pending',
+          gateway: 'payu',
+          returnOrigin: reqOrigin,
+          createdAt: new Date(),
+        });
+
+        const fields = {
+          key,
+          txnid,
+          amount,
+          productinfo,
+          firstname,
+          email,
+          phone,
+          surl: callbackUrl,
+          furl: callbackUrl,
+          udf1: '',
+          udf2: '',
+          udf3: '',
+          udf4: '',
+          udf5: '',
+        };
+        fields.hash = computePayuRequestHash(fields, salt);
+
+        return sendJson(res, 200, {
+          ok: true,
+          mode: getPayuMode(env),
+          actionUrl: getPayuActionUrl(env),
+          fields,
+        });
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: err.message || 'Unable to initiate PayU payment.' });
+      }
+    }
+
+    if (urlPath === '/api/payments/payu/callback' && req.method === 'POST') {
+      try {
+        const raw = await readRawBody(req, 128 * 1024);
+        const contentType = String(req.headers['content-type'] || '');
+        const params = contentType.includes('application/json')
+          ? JSON.parse(raw || '{}')
+          : Object.fromEntries(new URLSearchParams(raw));
+
+        const salt = (env.PAYU_MERCHANT_SALT || '').trim();
+        const txnid = String(params.txnid || '').trim();
+        const db = await getDb(env);
+        const existingOrder = db && txnid ? await db.collection('orders').findOne({ idempotencyKey: txnid }) : null;
+        const returnOrigin = existingOrder?.returnOrigin || 'https://new-hashan-projects.pages.dev';
+
+        const hashValid = verifyPayuResponseHash(params, salt);
+        const isSuccess = String(params.status || '').toLowerCase() === 'success';
+        const amountMatches =
+          existingOrder && Math.abs(Number(existingOrder.totalAmount) - Number(params.amount)) < 0.01;
+
+        if (db && hashValid && isSuccess && amountMatches) {
+          await confirmPaidOrderAndDeductStock(db, txnid, params, env, fetch);
+          res.statusCode = 302;
+          res.setHeader(
+            'Location',
+            `${returnOrigin}/cart?payment=success&txnid=${encodeURIComponent(txnid)}`
+          );
+          res.end();
+          return;
+        }
+
+        if (db && existingOrder && existingOrder.status !== 'confirmed') {
+          await db.collection('orders').updateOne(
+            { _id: existingOrder._id },
+            {
+              $set: {
+                status: 'payment_failed',
+                paymentStatus: hashValid ? String(params.status || 'failed') : 'hash_mismatch',
+                updatedAt: new Date(),
+              },
+            }
+          );
+        }
+
+        res.statusCode = 302;
+        res.setHeader(
+          'Location',
+          `${returnOrigin}/cart?payment=failed&txnid=${encodeURIComponent(txnid)}`
+        );
+        res.end();
+        return;
+      } catch {
+        res.statusCode = 302;
+        res.setHeader('Location', 'https://new-hashan-projects.pages.dev/cart?payment=failed');
+        res.end();
+        return;
       }
     }
 

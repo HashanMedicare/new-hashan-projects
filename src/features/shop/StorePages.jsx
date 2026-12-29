@@ -288,19 +288,86 @@ function Quantity({ product, quantity }) {
 
 export function Cart() {
   const { cart, setQuantity } = useShop();
+  const location = useLocation();
   const [notes, setNotes] = useState('');
   const [customerName, setCustomerName] = useState('');
-  const [contact, setContact] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [payuStatus, setPayuStatus] = useState({ configured: false, mode: 'test' });
   const [orderBusy, setOrderBusy] = useState(false);
   const [orderResult, setOrderResult] = useState(null);
   const [orderError, setOrderError] = useState('');
   const [idempotencyKey, setIdempotencyKey] = useState(() => `hp-ord-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
   const { lines, estimate, body, url, quantity } = quote(cart, notes);
 
+  const paymentParams = new URLSearchParams(location.search);
+  const paymentOutcome = paymentParams.get('payment');
+  const paymentTxnId = paymentParams.get('txnid');
+
+  useEffect(() => {
+    fetch(apiUrl('/api/payments/payu/status'))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && typeof data.configured === 'boolean') setPayuStatus(data);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (paymentOutcome === 'success' && lines.length > 0) {
+      for (const l of lines) setQuantity(l.product.slug, 0);
+    }
+    if (paymentOutcome === 'failed') {
+      setOrderError('PayU payment was cancelled or failed verification. Stock was not deducted.');
+    }
+  }, [paymentOutcome]);
+
+  async function handlePayuCheckout(e) {
+    e.preventDefault();
+    if (!customerName.trim() || !email.trim() || !phone.trim() || !lines.length) {
+      setOrderError('Please enter your name, email, and phone number.');
+      return;
+    }
+    setOrderBusy(true);
+    setOrderError('');
+    try {
+      const res = await fetch(apiUrl('/api/payments/payu/initiate'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerName: customerName.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          returnOrigin: window.location.origin,
+          items: lines.map((l) => ({ slug: l.product.slug, quantity: l.quantity })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Unable to initiate PayU payment.');
+
+      const form = document.createElement('form');
+      form.method = 'POST';
+      form.action = data.actionUrl;
+      for (const [k, v] of Object.entries(data.fields || {})) {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = k;
+        input.value = String(v ?? '');
+        form.appendChild(input);
+      }
+      document.body.appendChild(form);
+      form.submit();
+    } catch (err) {
+      setOrderError(err.message || 'Unable to start PayU checkout.');
+      setOrderBusy(false);
+    }
+  }
+
   async function handlePlaceOrder(e) {
     e.preventDefault();
-    if (!customerName.trim() || !contact.trim() || !lines.length) {
-      setOrderError('Please enter your name and phone/email.');
+    const contact = `${phone.trim()}${email.trim() ? ` / ${email.trim()}` : ''}`;
+    if (!customerName.trim() || !contact || !lines.length) {
+      setOrderError('Please enter your name and phone or email.');
       return;
     }
     setOrderBusy(true);
@@ -312,7 +379,7 @@ export function Cart() {
         body: JSON.stringify({
           idempotencyKey,
           customerName: customerName.trim(),
-          contact: contact.trim(),
+          contact,
           notes: notes.trim(),
           items: lines.map((l) => ({ slug: l.product.slug, quantity: l.quantity })),
         }),
@@ -334,7 +401,14 @@ export function Cart() {
       title="Enquiry cart"
       empty={
         !lines.length &&
-        (orderResult ? (
+        (paymentOutcome === 'success' ? (
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-emerald-900">
+            <p className="text-base font-bold">PayU Payment Confirmed &amp; Central Stock Updated</p>
+            <p className="mt-1 text-sm">
+              Transaction ID: <strong>{paymentTxnId || 'Confirmed'}</strong>
+            </p>
+          </div>
+        ) : orderResult ? (
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-emerald-900">
             <p className="text-base font-bold">Order confirmed &amp; central stock updated</p>
             <p className="mt-1 text-sm">
@@ -425,8 +499,15 @@ export function Cart() {
             Use parts in a custom project →
           </Link>
 
-          <form onSubmit={handlePlaceOrder} className="space-y-3 border-t border-slate-200 pt-4">
-            <h3 className="text-sm font-bold text-slate-900">Confirm Order (Live Inventory)</h3>
+          <form
+            onSubmit={payuStatus.configured ? handlePayuCheckout : handlePlaceOrder}
+            className="space-y-3 border-t border-slate-200 pt-4"
+          >
+            <h3 className="text-sm font-bold text-slate-900">
+              {payuStatus.configured
+                ? `Pay Online with PayU (${payuStatus.mode === 'live' ? 'Live' : 'Test Mode'})`
+                : 'Confirm Order (Live Inventory)'}
+            </h3>
             <input
               type="text"
               required
@@ -436,11 +517,19 @@ export function Cart() {
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             />
             <input
-              type="text"
+              type="email"
+              required={payuStatus.configured}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Email address"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+            <input
+              type="tel"
               required
-              value={contact}
-              onChange={(e) => setContact(e.target.value)}
-              placeholder="Phone or email"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="Phone number"
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             />
             {orderError && (
@@ -453,7 +542,11 @@ export function Cart() {
               disabled={orderBusy}
               className="project-btn w-full disabled:opacity-50"
             >
-              {orderBusy ? 'Validating stock…' : 'Place Order & Reserve Stock'}
+              {orderBusy
+                ? 'Validating stock…'
+                : payuStatus.configured
+                ? 'Pay Online via PayU'
+                : 'Place Order & Reserve Stock'}
             </button>
           </form>
         </aside>

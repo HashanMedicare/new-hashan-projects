@@ -726,21 +726,7 @@ export async function handleWebhookEvent(db, rawBody, signature, env = process.e
   return { ok: true, duplicate: false, eventId, result };
 }
 
-export async function processOrderWithStockSync(db, orderInput, env = process.env, fetchImpl = fetch) {
-  const idempotencyKey = String(orderInput.idempotencyKey || orderInput.orderId || '').trim();
-  const items = Array.isArray(orderInput.items) ? orderInput.items : [];
-  if (!idempotencyKey || items.length === 0) {
-    const err = new Error('idempotencyKey and at least one order item are required.');
-    err.status = 400;
-    throw err;
-  }
-
-  // Prevent double stock deduction on retried requests or payment callbacks
-  const existingOrder = await db.collection('orders').findOne({ idempotencyKey });
-  if (existingOrder) {
-    return { ok: true, duplicate: true, order: { ...existingOrder, _id: String(existingOrder._id) } };
-  }
-
+export async function validateOrderItems(db, items, env = process.env, fetchImpl = fetch) {
   const validatedLines = [];
   for (const item of items) {
     const qtyRequested = Number(item.quantity);
@@ -777,7 +763,10 @@ export async function processOrderWithStockSync(db, orderInput, env = process.en
       unitPrice: Number(product.price || 0),
     });
   }
+  return validatedLines;
+}
 
+async function reserveAndDeductLines(db, idempotencyKey, validatedLines, env = process.env, fetchImpl = fetch) {
   // Atomic local reservation to prevent concurrent overselling
   const reserved = [];
   try {
@@ -811,7 +800,6 @@ export async function processOrderWithStockSync(db, orderInput, env = process.en
       reserved.push(line);
     }
   } catch (err) {
-    // Roll back any already-decremented items in this batch
     for (const r of reserved) {
       await db.collection('products').updateOne(
         { slug: r.slug },
@@ -861,6 +849,24 @@ export async function processOrderWithStockSync(db, orderInput, env = process.en
       });
     }
   }
+}
+
+export async function processOrderWithStockSync(db, orderInput, env = process.env, fetchImpl = fetch) {
+  const idempotencyKey = String(orderInput.idempotencyKey || orderInput.orderId || '').trim();
+  const items = Array.isArray(orderInput.items) ? orderInput.items : [];
+  if (!idempotencyKey || items.length === 0) {
+    const err = new Error('idempotencyKey and at least one order item are required.');
+    err.status = 400;
+    throw err;
+  }
+
+  const existingOrder = await db.collection('orders').findOne({ idempotencyKey });
+  if (existingOrder) {
+    return { ok: true, duplicate: true, order: { ...existingOrder, _id: String(existingOrder._id) } };
+  }
+
+  const validatedLines = await validateOrderItems(db, items, env, fetchImpl);
+  await reserveAndDeductLines(db, idempotencyKey, validatedLines, env, fetchImpl);
 
   const orderDoc = {
     idempotencyKey,
@@ -873,4 +879,35 @@ export async function processOrderWithStockSync(db, orderInput, env = process.en
   };
   const inserted = await db.collection('orders').insertOne(orderDoc);
   return { ok: true, duplicate: false, order: { ...orderDoc, _id: String(inserted.insertedId) } };
+}
+
+export async function confirmPaidOrderAndDeductStock(db, txnid, payuDetails, env = process.env, fetchImpl = fetch) {
+  const order = await db.collection('orders').findOne({ idempotencyKey: txnid });
+  if (!order) {
+    const err = new Error(`Order not found for txnid ${txnid}`);
+    err.status = 404;
+    throw err;
+  }
+  if (order.status === 'confirmed' && order.paymentStatus === 'paid') {
+    return { ok: true, duplicate: true, order: { ...order, _id: String(order._id) } };
+  }
+
+  await reserveAndDeductLines(db, txnid, order.items || [], env, fetchImpl);
+
+  await db.collection('orders').updateOne(
+    { _id: order._id },
+    {
+      $set: {
+        status: 'confirmed',
+        paymentStatus: 'paid',
+        gateway: 'payu',
+        mihpayid: payuDetails.mihpayid || null,
+        paymentMode: payuDetails.mode || null,
+        paidAt: new Date(),
+        updatedAt: new Date(),
+      },
+    }
+  );
+  const updated = await db.collection('orders').findOne({ _id: order._id });
+  return { ok: true, duplicate: false, order: { ...updated, _id: String(updated._id) } };
 }

@@ -10,7 +10,7 @@ const catalogue = () =>
   JSON.stringify(published(JSON.parse(readFileSync('src/data/projects.json', 'utf8'))));
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), ['AI_', 'SITE_ORIGIN', 'MONGODB_', 'INVENTORY_']);
+  const env = loadEnv(mode, process.cwd(), ['AI_', 'SITE_ORIGIN', 'MONGODB_', 'INVENTORY_', 'PAYU_']);
   return {
     plugins: [
       react(),
