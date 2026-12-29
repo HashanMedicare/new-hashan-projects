@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { apiUrl } from '../lib/apiBase.js';
 
 let cachedMap = null;
+let cachedSale = null;
 let cachedStatus = 'loading';
 let inflightPromise = null;
 
 export async function fetchLiveProductMap({ force = false } = {}) {
   if (!force && cachedMap && cachedStatus === 'live') {
-    return { map: cachedMap, status: cachedStatus };
+    return { map: cachedMap, sale: cachedSale, status: cachedStatus };
   }
   if (!inflightPromise || force) {
     inflightPromise = fetch(apiUrl('/api/products'))
@@ -19,17 +20,20 @@ export async function fetchLiveProductMap({ force = false } = {}) {
             if (item && item.slug) map.set(item.slug, item);
           }
           cachedMap = map;
+          cachedSale = data.sale || null;
           cachedStatus = 'live';
         } else {
           cachedMap = map;
+          cachedSale = null;
           cachedStatus = 'unavailable';
         }
-        return { map: cachedMap, status: cachedStatus };
+        return { map: cachedMap, sale: cachedSale, status: cachedStatus };
       })
       .catch(() => {
         cachedMap = new Map();
+        cachedSale = null;
         cachedStatus = 'unavailable';
-        return { map: cachedMap, status: cachedStatus };
+        return { map: cachedMap, sale: cachedSale, status: cachedStatus };
       })
       .finally(() => {
         inflightPromise = null;
@@ -135,13 +139,14 @@ export function useLiveProductMap() {
 export function useLiveCatalogState() {
   const [state, setState] = useState(() => ({
     liveMap: cachedMap,
+    liveSale: cachedSale,
     liveStatus: cachedStatus,
   }));
 
   useEffect(() => {
     let active = true;
-    fetchLiveProductMap().then(({ map, status }) => {
-      if (active) setState({ liveMap: map, liveStatus: status });
+    fetchLiveProductMap().then(({ map, sale, status }) => {
+      if (active) setState({ liveMap: map, liveSale: sale, liveStatus: status });
     });
     return () => {
       active = false;

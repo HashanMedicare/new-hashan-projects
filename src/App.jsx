@@ -1,30 +1,31 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { ShopProvider } from './features/shop/Shop';
 import { Cart, Compare, Wishlist } from './features/shop/StorePages';
 import Layout from './components/layout/Layout';
 import usePageMeta from './hooks/usePageMeta';
 import HomePage from './pages/HomePage';
-import ProductsPage from './pages/ProductsPage';
-import ProductDetailPage from './pages/ProductDetailPage';
-import ProjectsPage from './features/projects/Projects';
-import CustomRequest from './features/projects/CustomRequest';
-import ServicesPage from './pages/ServicesPage';
-import ProgramsPage from './pages/ProgramsPage';
-import BlogPage from './pages/BlogPage';
-import PortfolioPage from './pages/PortfolioPage';
-import EventsPage from './pages/EventsPage';
-import AboutPage from './pages/AboutPage';
-import AdminPage from './pages/AdminPage';
-import BrandsPage from './pages/BrandsPage';
-import BulkEnquiryPage from './pages/BulkEnquiryPage';
-import ContactPage from './pages/ContactPage';
-import ProjectBuilderPage from './pages/ProjectBuilderPage';
-import TutorialsPage from './pages/TutorialsPage';
-import TutorialDetailPage from './pages/TutorialDetailPage';
-import ShopByProjectPage from './pages/ShopByProjectPage';
-import ProjectCategoryPage from './pages/ProjectCategoryPage';
-import SecondHandPage from './pages/SecondHandPage';
+
+const ProductsPage = lazy(() => import('./pages/ProductsPage'));
+const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'));
+const ProjectsPage = lazy(() => import('./features/projects/Projects'));
+const CustomRequest = lazy(() => import('./features/projects/CustomRequest'));
+const ServicesPage = lazy(() => import('./pages/ServicesPage'));
+const ProgramsPage = lazy(() => import('./pages/ProgramsPage'));
+const BlogPage = lazy(() => import('./pages/BlogPage'));
+const PortfolioPage = lazy(() => import('./pages/PortfolioPage'));
+const EventsPage = lazy(() => import('./pages/EventsPage'));
+const AboutPage = lazy(() => import('./pages/AboutPage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
+const BrandsPage = lazy(() => import('./pages/BrandsPage'));
+const BulkEnquiryPage = lazy(() => import('./pages/BulkEnquiryPage'));
+const ContactPage = lazy(() => import('./pages/ContactPage'));
+const ProjectBuilderPage = lazy(() => import('./pages/ProjectBuilderPage'));
+const TutorialsPage = lazy(() => import('./pages/TutorialsPage'));
+const TutorialDetailPage = lazy(() => import('./pages/TutorialDetailPage'));
+const ShopByProjectPage = lazy(() => import('./pages/ShopByProjectPage'));
+const ProjectCategoryPage = lazy(() => import('./pages/ProjectCategoryPage'));
+const SecondHandPage = lazy(() => import('./pages/SecondHandPage'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -33,6 +34,14 @@ function ScrollToTop() {
     window.scrollTo(0, 0);
   }, [pathname]);
   return null;
+}
+
+function PageLoader() {
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />
+    </div>
+  );
 }
 
 function NotFoundPage() {
@@ -59,37 +68,38 @@ export default function App() {
       <ScrollToTop />
       <ShopProvider>
         <Layout>
-          <Routes>
-            <Route path="/cart" element={<Cart />} />
-            <Route path="/wishlist" element={<Wishlist />} />
-            <Route path="/compare" element={<Compare />} />
-            <Route path="/" element={<HomePage />} />
-            <Route path="/products" element={<ProductsPage />} />
-            <Route path="/products/:slug" element={<ProductDetailPage />} />
-            <Route path="/shop-by-project" element={<ShopByProjectPage />} />
-            <Route path="/shop-by-project/:slug" element={<ProjectCategoryPage />} />
-            <Route path="/second-hand" element={<SecondHandPage />} />
-            <Route path="/projects" element={<ProjectsPage />} />
-            <Route path="/projects/custom" element={<CustomRequest />} />
-            <Route path="/projects/:slug" element={<ProjectsPage />} />
-            <Route path="/project-builder" element={<ProjectBuilderPage />} />
-            <Route path="/brands" element={<BrandsPage />} />
-            <Route path="/bulk-enquiry" element={<BulkEnquiryPage />} />
-            <Route path="/tutorials" element={<TutorialsPage />} />
-            <Route path="/tutorials/:slug" element={<TutorialDetailPage />} />
-            <Route path="/services" element={<ServicesPage />} />
-            <Route path="/programs" element={<ProgramsPage />} />
-            <Route path="/blog" element={<BlogPage />} />
-            <Route path="/portfolio" element={<PortfolioPage />} />
-            <Route path="/events" element={<EventsPage />} />
-            <Route path="/about" element={<AboutPage />} />
-            <Route path="/admin" element={<AdminPage />} />
-            <Route path="/contact" element={<ContactPage />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
+          <Suspense fallback={<PageLoader />}>
+            <Routes>
+              <Route path="/cart" element={<Cart />} />
+              <Route path="/wishlist" element={<Wishlist />} />
+              <Route path="/compare" element={<Compare />} />
+              <Route path="/" element={<HomePage />} />
+              <Route path="/products" element={<ProductsPage />} />
+              <Route path="/products/:slug" element={<ProductDetailPage />} />
+              <Route path="/shop-by-project" element={<ShopByProjectPage />} />
+              <Route path="/shop-by-project/:slug" element={<ProjectCategoryPage />} />
+              <Route path="/second-hand" element={<SecondHandPage />} />
+              <Route path="/projects" element={<ProjectsPage />} />
+              <Route path="/projects/custom" element={<CustomRequest />} />
+              <Route path="/projects/:slug" element={<ProjectsPage />} />
+              <Route path="/project-builder" element={<ProjectBuilderPage />} />
+              <Route path="/brands" element={<BrandsPage />} />
+              <Route path="/bulk-enquiry" element={<BulkEnquiryPage />} />
+              <Route path="/tutorials" element={<TutorialsPage />} />
+              <Route path="/tutorials/:slug" element={<TutorialDetailPage />} />
+              <Route path="/services" element={<ServicesPage />} />
+              <Route path="/programs" element={<ProgramsPage />} />
+              <Route path="/blog" element={<BlogPage />} />
+              <Route path="/portfolio" element={<PortfolioPage />} />
+              <Route path="/events" element={<EventsPage />} />
+              <Route path="/about" element={<AboutPage />} />
+              <Route path="/admin" element={<AdminPage />} />
+              <Route path="/contact" element={<ContactPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </Suspense>
         </Layout>
       </ShopProvider>
     </BrowserRouter>
   );
 }
-

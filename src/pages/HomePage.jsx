@@ -10,9 +10,6 @@ import { mergeLiveProduct, useLiveCatalogState } from '../services/liveCatalog';
 
 export default function HomePage() {
   const [projectCategories, setProjectCategories] = useState([]);
-  const [activeSale, setActiveSale] = useState(null);
-  const [saleItems, setSaleItems] = useState([]);
-  const [secondHandItems, setSecondHandItems] = useState([]);
 
   useEffect(() => {
     fetch(apiUrl('/api/project-categories'))
@@ -21,23 +18,17 @@ export default function HomePage() {
         if (data && Array.isArray(data.categories)) setProjectCategories(data.categories.slice(0, 6));
       })
       .catch(() => {});
-    fetch(apiUrl('/api/sales/year-end'))
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.sale?.status === 'active') {
-          setActiveSale(data.sale);
-          setSaleItems(Array.isArray(data.items) ? data.items.slice(0, 8) : []);
-        }
-      })
-      .catch(() => {});
-    fetch(apiUrl('/api/second-hand'))
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && Array.isArray(data.products)) setSecondHandItems(data.products.slice(0, 4));
-      })
-      .catch(() => {});
   }, []);
-  const { liveMap, liveStatus } = useLiveCatalogState();
+  const { liveMap, liveSale, liveStatus } = useLiveCatalogState();
+  const activeSale = liveSale?.status === 'active' ? liveSale : null;
+  const liveValues = liveMap ? Array.from(liveMap.values()) : [];
+  const saleItems = activeSale
+    ? liveValues.filter((p) => p.onSale).map((p) => mergeLiveProduct(p, liveMap, liveStatus)).slice(0, 8)
+    : [];
+  const secondHandItems = liveValues
+    .filter((p) => p.isSecondHand && p.publishStatus !== 'pending_review')
+    .map((p) => mergeLiveProduct(p, liveMap, liveStatus))
+    .slice(0, 4);
   const liveProducts = products.map((product) => mergeLiveProduct(product, liveMap, liveStatus));
   const inStock = liveProducts.filter((product) => product.isInStock);
   const featuredProducts = inStock.slice(0, 8);

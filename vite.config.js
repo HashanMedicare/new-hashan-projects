@@ -12,6 +12,16 @@ const catalogue = () =>
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), ['AI_', 'SITE_ORIGIN', 'MONGODB_', 'INVENTORY_', 'PAYU_']);
   return {
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+            'lucide': ['lucide-react'],
+          },
+        },
+      },
+    },
     plugins: [
       react(),
       tailwindcss(),
