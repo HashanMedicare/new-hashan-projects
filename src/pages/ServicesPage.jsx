@@ -66,6 +66,32 @@ export default function ServicesPage() {
               );
             })}
           </div>
+
+          {/* Custom Engineering & Manufacturing Enquiries */}
+          <div className="mt-12 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
+            <h2 className="font-display text-xl font-bold text-navy-900">
+              Custom Component Sourcing &amp; Technical Assistance
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">
+              Need help assembling a college lab BOM, sourcing specific sensors, or planning a custom
+              student hardware build? Send your requirements for availability and pricing confirmation.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <Link
+                to="/bulk-enquiry"
+                className="inline-flex items-center gap-2 rounded-xl bg-electric-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-electric-700"
+              >
+                Bulk &amp; BOM Quotation
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link
+                to="/project-builder"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-navy-900 hover:border-navy-900"
+              >
+                Open Smart Project Builder
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
     </div>

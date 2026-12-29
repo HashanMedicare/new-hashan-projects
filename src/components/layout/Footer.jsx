@@ -61,6 +61,16 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link to="/project-builder" className="transition hover:text-white">
+                  Smart Project Builder
+                </Link>
+              </li>
+              <li>
+                <Link to="/bulk-enquiry" className="transition hover:text-white">
+                  Bulk Enquiry &amp; Quotes
+                </Link>
+              </li>
+              <li>
                 <Link to="/services" className="transition hover:text-white">
                   Services
                 </Link>
@@ -87,6 +97,16 @@ export default function Footer() {
               <li>
                 <Link to="/blog" className="transition hover:text-white">
                   Blog
+                </Link>
+              </li>
+              <li>
+                <Link to="/tutorials" className="transition hover:text-white">
+                  Tutorials
+                </Link>
+              </li>
+              <li>
+                <Link to="/brands" className="transition hover:text-white">
+                  Brands
                 </Link>
               </li>
               <li>

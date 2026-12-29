@@ -16,7 +16,12 @@ import PortfolioPage from './pages/PortfolioPage';
 import EventsPage from './pages/EventsPage';
 import AboutPage from './pages/AboutPage';
 import AdminPage from './pages/AdminPage';
+import BrandsPage from './pages/BrandsPage';
+import BulkEnquiryPage from './pages/BulkEnquiryPage';
 import ContactPage from './pages/ContactPage';
+import ProjectBuilderPage from './pages/ProjectBuilderPage';
+import TutorialsPage from './pages/TutorialsPage';
+import TutorialDetailPage from './pages/TutorialDetailPage';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -61,6 +66,11 @@ export default function App() {
             <Route path="/projects" element={<ProjectsPage />} />
             <Route path="/projects/custom" element={<CustomRequest />} />
             <Route path="/projects/:slug" element={<ProjectsPage />} />
+            <Route path="/project-builder" element={<ProjectBuilderPage />} />
+            <Route path="/brands" element={<BrandsPage />} />
+            <Route path="/bulk-enquiry" element={<BulkEnquiryPage />} />
+            <Route path="/tutorials" element={<TutorialsPage />} />
+            <Route path="/tutorials/:slug" element={<TutorialDetailPage />} />
             <Route path="/services" element={<ServicesPage />} />
             <Route path="/programs" element={<ProgramsPage />} />
             <Route path="/blog" element={<BlogPage />} />

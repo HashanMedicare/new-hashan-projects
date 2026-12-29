@@ -51,6 +51,9 @@ export default function AdminPage() {
   const [authError, setAuthError] = useState('');
 
   const [activeTab, setActiveTab] = useState('overview');
+  const [adminRole, setAdminRole] = useState('Super Admin');
+  const [bulkEnquiries, setBulkEnquiries] = useState([]);
+  const [mongoHealth, setMongoHealth] = useState(null);
   const [customComponents, setCustomComponents] = useState([]);
   const [customProjects, setCustomProjects] = useState([]);
   const [catalogSearch, setCatalogSearch] = useState('');
@@ -123,6 +126,19 @@ export default function AdminPage() {
   useEffect(() => {
     if (user) refreshLists();
   }, [user]);
+
+  useEffect(() => {
+    fetch('/api/health')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setMongoHealth(d))
+      .catch(() => setMongoHealth(null));
+    fetch('/api/bulk-enquiries')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.enquiries) setBulkEnquiries(d.enquiries);
+      })
+      .catch(() => {});
+  }, []);
 
   async function handleLogin(e) {
     e.preventDefault();
@@ -485,13 +501,15 @@ export default function AdminPage() {
             </div>
 
             {/* Dashboard Tabs */}
-            <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-4">
-              {[
-                { id: 'overview', label: 'Overview', icon: BarChart3 },
-                { id: 'components', label: 'Components', icon: Cpu },
-                { id: 'projects', label: 'Ready-Made Projects', icon: Boxes },
-                { id: 'settings', label: 'Integrations & Status', icon: Settings },
-              ].map((tab) => {
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { id: 'overview', label: 'Overview', icon: BarChart3 },
+                  { id: 'components', label: 'Components', icon: Cpu },
+                  { id: 'projects', label: 'Ready-Made Projects', icon: Boxes },
+                  { id: 'enquiries', label: 'Bulk Enquiries', icon: Layers },
+                  { id: 'settings', label: 'Integrations & Roles', icon: Settings },
+                ].map((tab) => {
                 const Icon = tab.icon;
                 const active = activeTab === tab.id;
                 return (
@@ -510,6 +528,25 @@ export default function AdminPage() {
                   </button>
                 );
               })}
+              </div>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                Role View:
+                <select
+                  value={adminRole}
+                  onChange={(e) => setAdminRole(e.target.value)}
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-navy-900"
+                >
+                  {[
+                    'Super Admin',
+                    'Inventory Manager',
+                    'Order Manager',
+                    'Content Manager',
+                    'Enquiry Manager',
+                  ].map((r) => (
+                    <option key={r}>{r}</option>
+                  ))}
+                </select>
+              </label>
             </div>
 
             {statusMsg && (
@@ -948,12 +985,78 @@ export default function AdminPage() {
               </div>
             )}
 
+            {activeTab === 'enquiries' && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-lg font-bold text-navy-900">
+                      Bulk Enquiries &amp; Quotations ({bulkEnquiries.length})
+                    </h2>
+                    <p className="text-xs text-slate-600">
+                      Backed by MongoDB (<code>/api/bulk-enquiries</code>) when{' '}
+                      <code>MONGODB_URI</code> is configured.
+                    </p>
+                  </div>
+                  <Link
+                    to="/bulk-enquiry"
+                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-navy-900 hover:border-electric-600"
+                  >
+                    Open Customer Bulk Form
+                  </Link>
+                </div>
+
+                {bulkEnquiries.length === 0 ? (
+                  <p className="mt-5 text-sm text-slate-600">
+                    No bulk enquiries recorded in MongoDB yet.
+                  </p>
+                ) : (
+                  <ul className="mt-5 divide-y divide-slate-100">
+                    {bulkEnquiries.map((enq) => (
+                      <li key={enq.id} className="py-4 text-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="font-semibold text-navy-900">
+                              {enq.customerName} {enq.company ? `(${enq.company})` : ''}
+                            </p>
+                            <p className="text-xs text-slate-600">
+                              {enq.contact} &middot; {enq.location} &middot; {enq.items?.length || 0}{' '}
+                              item(s)
+                            </p>
+                          </div>
+                          <span className="rounded-full bg-electric-50 px-3 py-1 text-xs font-semibold text-electric-700">
+                            {enq.status}
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
             {activeTab === 'settings' && (
               <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
                 <h2 className="font-display text-lg font-bold text-navy-900">
-                  Integrations &amp; Configuration Status
+                  Integrations &amp; Role Matrix ({adminRole})
                 </h2>
                 <ul className="mt-4 divide-y divide-slate-100 text-sm">
+                  <li className="flex flex-wrap items-center justify-between gap-2 py-3">
+                    <div>
+                      <p className="font-semibold text-navy-900">MongoDB Database</p>
+                      <p className="text-xs text-slate-600">
+                        Configured via MONGODB_URI &amp; MONGODB_DB in .env.local
+                      </p>
+                    </div>
+                    <span
+                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                        mongoHealth?.mongoConfigured
+                          ? 'bg-teal-50 text-teal-800'
+                          : 'bg-amber-50 text-amber-900'
+                      }`}
+                    >
+                      {mongoHealth?.mongoConfigured ? 'Connected' : 'Awaiting MONGODB_URI'}
+                    </span>
+                  </li>
                   <li className="flex flex-wrap items-center justify-between gap-2 py-3">
                     <div>
                       <p className="font-semibold text-navy-900">Firebase Auth &amp; Firestore</p>

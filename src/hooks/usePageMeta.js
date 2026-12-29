@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { matchPath, useLocation } from 'react-router-dom'
 import { products, categories } from '../data/products.js'
+import { tutorials } from '../data/tutorials.js'
 
 const pages = {
   '/wishlist': ['Wishlist', 'Review saved components and add them to an enquiry.'],
@@ -9,6 +10,10 @@ const pages = {
   '/': ['Electronics for students and makers', 'Discover electronic components, sensors and development boards from Hashan Projects in Rajapalayam.'],
   '/projects': ['Ready-made projects', 'Browse complete electronics projects and enquire about availability.'],
   '/projects/custom': ['Custom project request', 'Prepare an email enquiry for a custom electronics project.'],
+  '/project-builder': ['Smart Project Builder', 'Build your electronics Bill of Materials from starter templates or verified components, check compatibility, and export CSV or PDF.'],
+  '/brands': ['Brands', 'Browse verified electronics brands and manufacturers carried by Hashan Projects.'],
+  '/bulk-enquiry': ['Bulk enquiry & quotation', 'Request bulk component pricing or upload a BOM for institutional and student lab orders.'],
+  '/tutorials': ['Tutorials & Knowledge Centre', 'Step-by-step Arduino, ESP32, IoT, and robotics wiring guides linked to Hashan Projects components.'],
   '/services': ['Services', 'Explore advanced kit support, custom component bundles, and educational project kits from Hashan Projects.'],
   '/programs': ['Programs', 'View electronics learning programs and masterclasses listed by Hashan Projects.'],
   '/blog': ['Blog', 'Read electronics kit guides and student project articles from Hashan Projects.'],
@@ -32,6 +37,11 @@ function metadata(path, category) {
     const product = products.find(p => p.slug === match.params.slug)
     if (product) return [product.name, product.description || 'View the listed price and availability of ' + product.name + ' and contact Hashan Projects for details.']
   }
+  const tutMatch = matchPath('/tutorials/:slug', path)
+  if (tutMatch) {
+    const tutorial = tutorials.find(t => t.slug === tutMatch.params.slug)
+    if (tutorial) return [tutorial.title, tutorial.summary]
+  }
   return [match ? 'Product not found' : 'Page not found', 'Browse the Hashan Projects catalogue or contact us for help finding a component.']
 }
 
@@ -42,5 +52,12 @@ export default function usePageMeta() {
     const [title, description] = metadata(pathname, category)
     document.title = title + ' | Hashan Projects'
     document.querySelector('meta[name="description"]').content = description
+    let canonical = document.querySelector('link[rel="canonical"]')
+    if (!canonical) {
+      canonical = document.createElement('link')
+      canonical.rel = 'canonical'
+      document.head.appendChild(canonical)
+    }
+    canonical.href = window.location.origin + pathname
   }, [pathname, category])
 }

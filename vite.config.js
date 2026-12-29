@@ -4,12 +4,13 @@ import tailwindcss from '@tailwindcss/vite';
 import { readFileSync } from 'node:fs';
 import { published } from './src/features/projects/model.js';
 import { createSuggestions } from './server/suggestions.mjs';
+import { createApiMiddleware } from './server/api.mjs';
 
 const catalogue = () =>
   JSON.stringify(published(JSON.parse(readFileSync('src/data/projects.json', 'utf8'))));
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), ['AI_', 'SITE_ORIGIN']);
+  const env = loadEnv(mode, process.cwd(), ['AI_', 'SITE_ORIGIN', 'MONGODB_']);
   return {
     plugins: [
       react(),
@@ -17,6 +18,7 @@ export default defineConfig(({ mode }) => {
       {
         name: 'hashan-projects',
         configureServer(server) {
+          server.middlewares.use(createApiMiddleware(env));
           server.middlewares.use(createSuggestions(env));
           server.middlewares.use('/projects.json', (_req, res) => {
             res.setHeader('Content-Type', 'application/json');

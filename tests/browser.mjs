@@ -3,6 +3,7 @@ import { chromium } from 'playwright-core'
 import { AxeBuilder } from '@axe-core/playwright'
 import { preview } from 'vite'
 import { products } from '../src/data/products.js'
+import { tutorials } from '../src/data/tutorials.js'
 import { readFilters, selectProducts } from '../src/services/catalog.js'
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 4302 } })
@@ -33,10 +34,10 @@ try {
     }
   }
   const resize = width => page.setViewportSize({width, height:850})
-  const routes = new Set(['/', '/products', '/projects', '/projects/custom', '/cart', '/wishlist', '/compare', '/about', '/admin', '/contact', '/services', '/portfolio', '/blog', '/events', '/programs', ...products.map(p => '/products/' + p.slug)])
+  const routes = new Set(['/', '/products', '/projects', '/projects/custom', '/project-builder', '/brands', '/bulk-enquiry', '/tutorials', '/cart', '/wishlist', '/compare', '/about', '/admin', '/contact', '/services', '/portfolio', '/blog', '/events', '/programs', ...products.map(p => '/products/' + p.slug), ...tutorials.map(t => '/tutorials/' + t.slug)])
   const listings = await (await context.request.get('/projects.json')).json()
   for (const item of listings) routes.add('/projects/' + item.slug)
-  for (const path of ['/', '/products', '/products/mpu-9250', '/projects', '/projects/custom', '/cart', '/wishlist', '/compare', '/contact', '/about', '/admin', '/services', '/portfolio', '/blog', '/events', '/programs']) {
+  for (const path of ['/', '/products', '/products/mpu-9250', '/projects', '/projects/custom', '/project-builder', '/brands', '/bulk-enquiry', '/tutorials', '/cart', '/wishlist', '/compare', '/contact', '/about', '/admin', '/services', '/portfolio', '/blog', '/events', '/programs']) {
     await go(path)
     for (const width of [320,390,768,1024,1440]) {
       await resize(width)

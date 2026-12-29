@@ -261,6 +261,66 @@ export default function HomePage() {
               </div>
             ))}
           </div>
+
+          {/* Engineering Tools & Resources */}
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Link
+              to="/project-builder"
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-electric-600 hover:shadow-md"
+            >
+              <p className="text-xs font-semibold uppercase tracking-wider text-electric-700">
+                Smart Project Builder
+              </p>
+              <p className="mt-1 font-display text-base font-bold text-navy-900">
+                Generate BOM &amp; Estimates
+              </p>
+              <p className="mt-1 text-xs text-slate-600">
+                Assemble controllers, sensors, and drivers with CSV/PDF export.
+              </p>
+            </Link>
+            <Link
+              to="/bulk-enquiry"
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-electric-600 hover:shadow-md"
+            >
+              <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">
+                Bulk &amp; Lab Orders
+              </p>
+              <p className="mt-1 font-display text-base font-bold text-navy-900">
+                Request Bulk Quotation
+              </p>
+              <p className="mt-1 text-xs text-slate-600">
+                Upload your BOM or select multiple parts for institutional pricing.
+              </p>
+            </Link>
+            <Link
+              to="/tutorials"
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-electric-600 hover:shadow-md"
+            >
+              <p className="text-xs font-semibold uppercase tracking-wider text-electric-700">
+                Knowledge Centre
+              </p>
+              <p className="mt-1 font-display text-base font-bold text-navy-900">
+                Arduino &amp; ESP32 Guides
+              </p>
+              <p className="mt-1 text-xs text-slate-600">
+                Step-by-step wiring tutorials linked to catalog components.
+              </p>
+            </Link>
+            <Link
+              to="/brands"
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-electric-600 hover:shadow-md"
+            >
+              <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">
+                Brand Catalogue
+              </p>
+              <p className="mt-1 font-display text-base font-bold text-navy-900">
+                Explore Brands
+              </p>
+              <p className="mt-1 text-xs text-slate-600">
+                Browse components grouped by verified manufacturers.
+              </p>
+            </Link>
+          </div>
         </div>
       </section>
 

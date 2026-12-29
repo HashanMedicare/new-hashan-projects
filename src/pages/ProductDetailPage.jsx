@@ -39,6 +39,30 @@ export default function ProductDetailPage() {
   }, [product?.slug]);
 
   useEffect(() => {
+    if (!product) return;
+    const script = document.createElement('script');
+    script.type = 'application/ld+json';
+    script.id = 'product-jsonld';
+    script.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: product.name,
+      image: product.image ? window.location.origin + product.image : undefined,
+      offers: {
+        '@type': 'Offer',
+        priceCurrency: 'INR',
+        price: typeof product.price === 'number' ? product.price : undefined,
+        availability: product.isInStock
+          ? 'https://schema.org/InStock'
+          : 'https://schema.org/OutOfStock',
+      },
+    });
+    document.getElementById('product-jsonld')?.remove();
+    document.head.appendChild(script);
+    return () => script.remove();
+  }, [product]);
+
+  useEffect(() => {
     if (!zoomOpen) return;
     const onKey = (e) => {
       if (e.key === 'Escape') setZoomOpen(false);
