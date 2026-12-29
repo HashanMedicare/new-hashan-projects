@@ -18,6 +18,7 @@ import ProductCard from '../../components/products/ProductCard';
 import { money } from './store';
 import { apiUrl } from '../../lib/apiBase';
 import OrderStatusBanner from './OrderStatusBanner';
+import OrderInvoice from './OrderInvoice';
 import {
   fetchLiveProductMap,
   getLiveCategoryList,
@@ -316,6 +317,9 @@ export function Cart() {
   const [payuStatus, setPayuStatus] = useState({ configured: false, mode: 'test', loaded: false });
   const [orderBusy, setOrderBusy] = useState(false);
   const [orderResult, setOrderResult] = useState(null);
+  const [verifiedReceipt, setVerifiedReceipt] = useState(null);
+  const [receiptLoading, setReceiptLoading] = useState(false);
+  const [receiptError, setReceiptError] = useState('');
   const [orderError, setOrderError] = useState('');
   const [dismissedFailedBanner, setDismissedFailedBanner] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(() => `hp-ord-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
@@ -340,6 +344,7 @@ export function Cart() {
   const paymentParams = new URLSearchParams(location.search);
   const paymentOutcome = paymentParams.get('payment');
   const paymentTxnId = paymentParams.get('txnid');
+  const paymentReceiptToken = paymentParams.get('rt');
 
   useEffect(() => {
     fetch(apiUrl('/api/payments/payu/status'))
@@ -364,12 +369,34 @@ export function Cart() {
       fetchLiveProductMap({ force: true })
         .then((res) => setLiveMapOverride(res.map))
         .catch(() => {});
+
+      if (paymentTxnId && paymentReceiptToken) {
+        setReceiptLoading(true);
+        setReceiptError('');
+        fetch(
+          apiUrl(
+            `/api/orders/receipt?txnid=${encodeURIComponent(paymentTxnId)}&rt=${encodeURIComponent(
+              paymentReceiptToken
+            )}`
+          )
+        )
+          .then(async (res) => {
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || 'Could not load verified receipt.');
+            setVerifiedReceipt(data.order || null);
+          })
+          .catch((err) => {
+            setVerifiedReceipt(null);
+            setReceiptError(err.message || 'Could not load verified receipt.');
+          })
+          .finally(() => setReceiptLoading(false));
+      }
     }
     if (paymentOutcome === 'failed') {
       setDismissedFailedBanner(false);
       setOrderError('PayU payment was cancelled or failed verification. Stock was not deducted.');
     }
-  }, [paymentOutcome]);
+  }, [paymentOutcome, paymentTxnId, paymentReceiptToken]);
 
   async function handlePayuCheckout(e) {
     e.preventDefault();
@@ -466,12 +493,45 @@ export function Cart() {
       empty={
         !lines.length &&
         (paymentOutcome === 'success' ? (
-          <OrderStatusBanner
-            status="confirmed"
-            title="Order Confirmed & Payment Received"
-            message="Your PayU payment succeeded and product stock has been updated."
-            referenceId={paymentTxnId || 'Confirmed'}
-          />
+          <div className="space-y-6">
+            {verifiedReceipt ? (
+              <>
+                <OrderStatusBanner
+                  status="confirmed"
+                  title="Order Confirmed & Payment Received"
+                  message="Your PayU payment has been verified by our server and product stock has been updated."
+                  referenceId={verifiedReceipt.txnid || paymentTxnId || 'Confirmed'}
+                />
+                <OrderInvoice order={verifiedReceipt} />
+              </>
+            ) : receiptLoading ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+                Verifying your payment and loading your tax invoice…
+              </div>
+            ) : (
+              <OrderStatusBanner
+                status={receiptError ? 'failed' : 'confirmed'}
+                title={
+                  receiptError
+                    ? 'Payment Verification Required'
+                    : 'Order Status Check'
+                }
+                message={
+                  receiptError ||
+                  'Please verify your order in Track Order using your Transaction ID and registered email or phone.'
+                }
+                referenceId={paymentTxnId || undefined}
+              />
+            )}
+            <div className="text-center">
+              <Link
+                to={`/orders${paymentTxnId ? `?txnid=${encodeURIComponent(paymentTxnId)}` : ''}`}
+                className="text-sm font-semibold text-electric-700 hover:underline"
+              >
+                Open Order History &amp; Tracking →
+              </Link>
+            </div>
+          </div>
         ) : orderResult ? (
           <OrderStatusBanner
             status="confirmed"

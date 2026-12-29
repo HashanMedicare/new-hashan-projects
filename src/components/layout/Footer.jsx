@@ -61,6 +61,11 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link to="/orders" className="transition hover:text-white">
+                  Track Order &amp; Invoices
+                </Link>
+              </li>
+              <li>
                 <Link to="/services" className="transition hover:text-white">
                   Services
                 </Link>

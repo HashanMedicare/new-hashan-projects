@@ -16,6 +16,7 @@ const navLinks = [
 ];
 
 const mobileExtraLinks = [
+  { to: '/orders', label: 'Track Order' },
   { to: '/services', label: 'Services' },
   { to: '/programs', label: 'Programs' },
   { to: '/blog', label: 'Blog' },

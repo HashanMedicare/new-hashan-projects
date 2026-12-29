@@ -26,6 +26,7 @@ const TutorialDetailPage = lazy(() => import('./pages/TutorialDetailPage'));
 const ShopByProjectPage = lazy(() => import('./pages/ShopByProjectPage'));
 const ProjectCategoryPage = lazy(() => import('./pages/ProjectCategoryPage'));
 const SecondHandPage = lazy(() => import('./pages/SecondHandPage'));
+const OrdersPage = lazy(() => import('./pages/OrdersPage'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -71,6 +72,7 @@ export default function App() {
           <Suspense fallback={<PageLoader />}>
             <Routes>
               <Route path="/cart" element={<Cart />} />
+              <Route path="/orders" element={<OrdersPage />} />
               <Route path="/wishlist" element={<Wishlist />} />
               <Route path="/compare" element={<Compare />} />
               <Route path="/" element={<HomePage />} />

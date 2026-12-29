@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { computeEffectiveProductPricing, getYearEndSale } from './salesAndUsed.mjs';
+import { sendOrderConfirmationEmail } from './orderReceipts.mjs';
 
 const CATEGORY_MAP = {
   sensor: 'sensors',
@@ -922,20 +923,28 @@ export async function confirmPaidOrderAndDeductStock(db, txnid, payuDetails, env
 
   await reserveAndDeductLines(db, txnid, order.items || [], env, fetchImpl);
 
+  const paidAt = new Date();
+  const suffix = String(txnid || '').replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase() || '000000';
+  const invoiceNumber = order.invoiceNumber || `HP-INV-${paidAt.getFullYear()}-${suffix}`;
+
   await db.collection('orders').updateOne(
     { _id: order._id },
     {
       $set: {
         status: 'confirmed',
         paymentStatus: 'paid',
+        fulfillmentStatus: order.fulfillmentStatus || 'processing',
+        invoiceNumber,
         gateway: 'payu',
         mihpayid: payuDetails.mihpayid || null,
         paymentMode: payuDetails.mode || null,
-        paidAt: new Date(),
-        updatedAt: new Date(),
+        paidAt,
+        updatedAt: paidAt,
       },
     }
   );
   const updated = await db.collection('orders').findOne({ _id: order._id });
-  return { ok: true, duplicate: false, order: { ...updated, _id: String(updated._id) } };
+  await sendOrderConfirmationEmail(db, updated, env, fetchImpl).catch(() => null);
+  const finalOrder = await db.collection('orders').findOne({ _id: order._id });
+  return { ok: true, duplicate: false, order: { ...finalOrder, _id: String(finalOrder._id) } };
 }

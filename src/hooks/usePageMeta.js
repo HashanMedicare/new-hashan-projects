@@ -12,6 +12,7 @@ const pages = {
   '/wishlist': ['Wishlist', 'Review saved components and add them to an enquiry.', 'noindex, nofollow'],
   '/compare': ['Compare components', 'Compare listed prices, availability and specifications.', 'noindex, nofollow'],
   '/cart': ['Shopping cart', 'Review selected components and complete checkout at Hashan Projects.', 'noindex, nofollow'],
+  '/orders': ['Track Order & Invoices', 'Look up your confirmed Hashan Projects orders, check delivery status, and download PDF tax invoices.', 'index, follow'],
   '/': ['Electronics for students and makers', 'Discover electronic components, sensors and development boards from Hashan Projects in Rajapalayam.', 'index, follow'],
   '/shop-by-project': ['Shop by Project', 'Browse electronic components, sensors, and controllers grouped by project type at Hashan Projects.', 'index, follow'],
   '/second-hand': ['Second-hand components', 'Shop tested pre-owned electronic components with clear condition grades and stock counts.', 'index, follow'],

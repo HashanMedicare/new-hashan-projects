@@ -36,6 +36,13 @@ import {
   listComponentRequests,
   updateComponentRequestStatus,
 } from './componentRequests.mjs';
+import {
+  checkOrderLookupRateLimit,
+  createReceiptToken,
+  doesOrderMatchContact,
+  serializeOrderReceipt,
+  verifyReceiptToken,
+} from './orderReceipts.mjs';
 
 const VALID_STATUSES = ['New', 'Reviewing', 'Quoted', 'Accepted', 'Rejected', 'Completed'];
 
@@ -639,6 +646,99 @@ export function createApiMiddleware(env = process.env) {
       }
     }
 
+    if (urlPath === '/api/orders/receipt' && req.method === 'GET') {
+      try {
+        const ip =
+          String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
+          req.socket?.remoteAddress ||
+          'unknown';
+        const limit = checkOrderLookupRateLimit(ip);
+        if (!limit.allowed) {
+          res.setHeader('Retry-After', String(limit.retryAfterSec || 60));
+          return sendJson(res, 429, { error: 'Too many order lookup requests. Please try again later.' });
+        }
+
+        const txnid = String(parsed.searchParams.get('txnid') || '').trim();
+        const rt = String(parsed.searchParams.get('rt') || '').trim();
+        if (!txnid || !rt || !verifyReceiptToken(txnid, rt, env)) {
+          return sendJson(res, 403, { error: 'Invalid or expired receipt link. Use Order Lookup with your email or phone.' });
+        }
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+
+        const order = await db.collection('orders').findOne({
+          $or: [{ txnid }, { idempotencyKey: txnid }],
+        });
+        if (!order || order.status !== 'confirmed' || order.paymentStatus !== 'paid') {
+          return sendJson(res, 404, { error: 'Confirmed paid order not found for this Transaction ID.' });
+        }
+        return sendJson(res, 200, { ok: true, order: serializeOrderReceipt(order) });
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: 'Unable to load order receipt.' });
+      }
+    }
+
+    if (urlPath === '/api/orders/lookup' && req.method === 'POST') {
+      try {
+        const ip =
+          String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
+          req.socket?.remoteAddress ||
+          'unknown';
+        const limit = checkOrderLookupRateLimit(ip);
+        if (!limit.allowed) {
+          res.setHeader('Retry-After', String(limit.retryAfterSec || 60));
+          return sendJson(res, 429, { error: 'Too many order lookup attempts. Please wait a few minutes.' });
+        }
+
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        const body = await readJsonBody(req);
+        const txnid = String(body.txnid || '').trim();
+        const contact = String(body.contact || '').trim();
+        if (!txnid || !contact) {
+          return sendJson(res, 400, { error: 'Transaction ID and registered email or phone are required.' });
+        }
+
+        const order = await db.collection('orders').findOne({
+          $or: [{ txnid }, { idempotencyKey: txnid }],
+        });
+        if (!order || !doesOrderMatchContact(order, contact)) {
+          return sendJson(res, 404, { error: 'No matching order found for that Transaction ID and email/phone.' });
+        }
+
+        // Load previous confirmed orders belonging only to this verified customer
+        const matchConditions = [];
+        if (order.email) matchConditions.push({ email: order.email });
+        if (order.phone) matchConditions.push({ phone: order.phone });
+        let historyDocs = [];
+        if (matchConditions.length > 0) {
+          historyDocs = await db
+            .collection('orders')
+            .find({
+              status: 'confirmed',
+              paymentStatus: 'paid',
+              $or: matchConditions,
+            })
+            .sort({ paidAt: -1, createdAt: -1 })
+            .limit(20)
+            .toArray();
+        }
+        const verifiedHistory = historyDocs
+          .filter((doc) => doesOrderMatchContact(doc, contact))
+          .map((doc) => serializeOrderReceipt(doc));
+
+        const primaryTxn = String(order.txnid || order.idempotencyKey || txnid);
+        return sendJson(res, 200, {
+          ok: true,
+          order: serializeOrderReceipt(order),
+          receiptToken: createReceiptToken(primaryTxn, env),
+          history: verifiedHistory,
+        });
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: 'Order lookup failed.' });
+      }
+    }
+
     if (urlPath === '/api/orders' && req.method === 'POST') {
       try {
         const db = await getDb(env);
@@ -782,10 +882,11 @@ export function createApiMiddleware(env = process.env) {
 
         if (db && hashValid && isSuccess && amountMatches) {
           await confirmPaidOrderAndDeductStock(db, txnid, params, env, fetch);
+          const rt = createReceiptToken(txnid, env);
           res.statusCode = 302;
           res.setHeader(
             'Location',
-            `${returnOrigin}/cart?payment=success&txnid=${encodeURIComponent(txnid)}`
+            `${returnOrigin}/cart?payment=success&txnid=${encodeURIComponent(txnid)}&rt=${encodeURIComponent(rt)}`
           );
           res.end();
           return;
