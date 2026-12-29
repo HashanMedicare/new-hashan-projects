@@ -37,7 +37,7 @@ export default function ProductCard({ product }) {
     <article className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs ring-1 ring-transparent transition-all duration-200 hover:-translate-y-1 hover:border-electric-500/40 hover:shadow-xl hover:shadow-navy-900/8 hover:ring-electric-500/15">
       <Link
         to={`/products/${product.slug}`}
-        className="relative flex aspect-[5/4] items-center justify-center overflow-hidden bg-gradient-to-b from-surface via-slate-50 to-slate-100/80 px-5 pb-4 pt-11"
+        className="relative flex aspect-[5/4] items-center justify-center overflow-hidden bg-gradient-to-b from-surface via-slate-50 to-slate-100/80 px-3 pb-3 pt-9 sm:px-5 sm:pb-4 sm:pt-11"
       >
         {hasImage ? (
           <img
@@ -87,23 +87,23 @@ export default function ProductCard({ product }) {
         )}
       </Link>
 
-      <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
+      <div className="flex flex-1 flex-col justify-between p-3 sm:p-5">
         <div>
           {categoryLabel && (
-            <span className="mb-1.5 inline-block text-[11px] font-semibold uppercase tracking-wider text-electric-700">
+            <span className="mb-1 inline-block text-[10px] font-semibold uppercase tracking-wider text-electric-700 sm:mb-1.5 sm:text-[11px]">
               {categoryLabel}
             </span>
           )}
           <Link to={`/products/${product.slug}`} className="block">
-            <h3 className="line-clamp-2 font-display text-sm font-semibold leading-snug text-navy-900 transition-colors group-hover:text-electric-600 sm:text-base">
+            <h3 className="line-clamp-2 font-display text-xs font-semibold leading-snug text-navy-900 transition-colors group-hover:text-electric-600 sm:text-base">
               {product.name}
             </h3>
           </Link>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
-          <div className="flex items-baseline gap-2">
-            <span className="font-display text-base font-bold tabular-nums text-navy-900 sm:text-lg">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-2.5 sm:mt-4 sm:gap-2 sm:pt-3.5">
+          <div className="flex items-baseline gap-1.5 sm:gap-2">
+            <span className="font-display text-sm font-bold tabular-nums text-navy-900 sm:text-lg">
               {priceLabel}
             </span>
             {regularPriceLabel && (

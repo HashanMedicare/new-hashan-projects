@@ -242,6 +242,22 @@
     background: #284365;
   }
 }
+@media (max-width: 639px) {
+  .shop-actions {
+    margin-top: 10px;
+    gap: 4px;
+  }
+  .shop-actions > *,
+  .stepper button {
+    min-height: 36px;
+    min-width: 34px;
+  }
+  .shop-actions .quote-button {
+    flex: 1 1 100%;
+    font-size: 12px;
+    padding: 0 8px;
+  }
+}
 @media (max-width: 420px) {
   .store-links {
     gap: 10px;
