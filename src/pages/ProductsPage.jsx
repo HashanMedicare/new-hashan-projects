@@ -7,6 +7,7 @@ import { siteInfo } from '../data/siteInfo';
 import ProductCard from '../components/products/ProductCard';
 import ProductFilters, { SORT_OPTIONS } from '../components/products/ProductFilters';
 import { getRecentSlugs } from '../services/recentlyViewed';
+import { mergeLiveProduct, useLiveCatalogState } from '../services/liveCatalog';
 
 export default function ProductsPage() {
   const [searchParams] = useSearchParams();
@@ -51,13 +52,15 @@ export default function ProductsPage() {
   const hasActiveFilters =
     Boolean(query.trim()) || selectedCategory !== 'all' || stockOnly || hasPriceFilter;
 
+  const { liveMap, liveStatus } = useLiveCatalogState();
   const recentlyViewed = useMemo(
     () =>
       getRecentSlugs()
         .map((s) => allProducts.find((p) => p.slug === s))
         .filter(Boolean)
+        .map((p) => mergeLiveProduct(p, liveMap, liveStatus))
         .slice(0, 4),
-    []
+    [liveMap, liveStatus]
   );
 
   return (

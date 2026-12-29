@@ -6,6 +6,7 @@ import { products } from '../data/products';
 import ProductCard from '../components/products/ProductCard';
 import Showcase from '../components/Showcase';
 import { apiUrl } from '../lib/apiBase';
+import { mergeLiveProduct, useLiveCatalogState } from '../services/liveCatalog';
 
 export default function HomePage() {
   const [projectCategories, setProjectCategories] = useState([]);
@@ -36,7 +37,9 @@ export default function HomePage() {
       })
       .catch(() => {});
   }, []);
-  const inStock = products.filter((product) => product.isInStock);
+  const { liveMap, liveStatus } = useLiveCatalogState();
+  const liveProducts = products.map((product) => mergeLiveProduct(product, liveMap, liveStatus));
+  const inStock = liveProducts.filter((product) => product.isInStock);
   const featuredProducts = inStock.slice(0, 8);
   const sensorHighlights = inStock
     .filter((p) => !featuredProducts.includes(p) && p.categories?.includes('sensors'))

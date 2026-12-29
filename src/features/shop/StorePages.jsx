@@ -17,7 +17,12 @@ import { siteInfo } from '../../data/siteInfo';
 import ProductCard from '../../components/products/ProductCard';
 import { money } from './store';
 import { apiUrl } from '../../lib/apiBase';
-import { fetchLiveProductMap, mergeLiveProduct, useLiveCatalogState } from '../../services/liveCatalog';
+import {
+  fetchLiveProductMap,
+  getStockBadgeInfo,
+  mergeLiveProduct,
+  useLiveCatalogState,
+} from '../../services/liveCatalog';
 
 export function StoreLinks() {
   const { wishlist, comparison, cart } = useShop();
@@ -456,29 +461,48 @@ export function Cart() {
           aria-label="Selected components"
           className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white px-5"
         >
-          {lines.map(({ product: p, quantity: q }) => (
-            <div key={p.slug} className="flex flex-wrap items-center gap-4 py-5">
-              <Link to={'/products/' + p.slug} className="flex flex-1 basis-56 items-center gap-4">
-                <img src={p.image} alt="" className="size-16 object-contain" />
-                <div>
-                  <strong>{p.name}</strong>
-                  <p className="text-sm text-slate-600">{p.formattedPrice} each</p>
-                  {!p.isInStock && (
-                    <p className="text-sm text-amber-900">Out of stock · ask about restocking</p>
-                  )}
-                </div>
-              </Link>
-              <Quantity key={q} product={p} quantity={q} />
-              <strong className="min-w-20 text-right">{money.format(q * p.price)}</strong>
-              <button
-                className="p-2 text-slate-600 hover:text-red-700"
-                aria-label={'Remove ' + p.name}
-                onClick={() => setQuantity(p.slug, 0)}
-              >
-                <Trash2 size={18} />
-              </button>
-            </div>
-          ))}
+          {lines.map(({ product: p, quantity: q }) => {
+            const stockBadge = getStockBadgeInfo(p);
+            const unitPrice = Number(p.effectivePrice ?? p.price) || 0;
+            return (
+              <div key={p.slug} className="flex flex-wrap items-center gap-4 py-5">
+                <Link to={'/products/' + p.slug} className="flex flex-1 basis-56 items-center gap-4">
+                  <img src={p.image} alt="" className="size-16 object-contain" />
+                  <div>
+                    <strong>{p.name}</strong>
+                    <p className="text-sm text-slate-600">
+                      {money.format(unitPrice)} each
+                      {p.onSale && p.regularPrice ? (
+                        <span className="ml-2 text-xs text-slate-400 line-through">
+                          {money.format(p.regularPrice)}
+                        </span>
+                      ) : null}
+                    </p>
+                    <p
+                      className={`mt-0.5 text-xs font-semibold ${
+                        stockBadge.tone === 'in_stock'
+                          ? 'text-teal-700'
+                          : stockBadge.tone === 'unavailable'
+                          ? 'text-amber-700'
+                          : 'text-rose-700'
+                      }`}
+                    >
+                      {stockBadge.label}
+                    </p>
+                  </div>
+                </Link>
+                <Quantity key={q} product={p} quantity={q} />
+                <strong className="min-w-20 text-right">{money.format(q * unitPrice)}</strong>
+                <button
+                  className="p-2 text-slate-600 hover:text-red-700"
+                  aria-label={'Remove ' + p.name}
+                  onClick={() => setQuantity(p.slug, 0)}
+                >
+                  <Trash2 size={18} />
+                </button>
+              </div>
+            );
+          })}
         </section>
         <aside className="project-panel space-y-4">
           <h2 className="text-lg font-bold">Order Summary</h2>
