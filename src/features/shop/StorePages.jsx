@@ -17,6 +17,7 @@ import { siteInfo } from '../../data/siteInfo';
 import ProductCard from '../../components/products/ProductCard';
 import { money } from './store';
 import { apiUrl } from '../../lib/apiBase';
+import OrderStatusBanner from './OrderStatusBanner';
 import {
   fetchLiveProductMap,
   getLiveCategoryList,
@@ -305,10 +306,11 @@ export function Cart() {
   const [customerName, setCustomerName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [payuStatus, setPayuStatus] = useState({ configured: false, mode: 'test' });
+  const [payuStatus, setPayuStatus] = useState({ configured: false, mode: 'test', loaded: false });
   const [orderBusy, setOrderBusy] = useState(false);
   const [orderResult, setOrderResult] = useState(null);
   const [orderError, setOrderError] = useState('');
+  const [dismissedFailedBanner, setDismissedFailedBanner] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(() => `hp-ord-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
   const { liveMap: initialLiveMap, liveStatus } = useLiveCatalogState();
   const [liveMapOverride, setLiveMapOverride] = useState(null);
@@ -336,16 +338,28 @@ export function Cart() {
     fetch(apiUrl('/api/payments/payu/status'))
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data && typeof data.configured === 'boolean') setPayuStatus(data);
+        if (data && typeof data.configured === 'boolean') {
+          setPayuStatus({ ...data, loaded: true });
+        } else {
+          setPayuStatus((prev) => ({ ...prev, loaded: true }));
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        setPayuStatus((prev) => ({ ...prev, loaded: true }));
+      });
   }, []);
 
   useEffect(() => {
-    if (paymentOutcome === 'success' && lines.length > 0) {
-      for (const l of lines) setQuantity(l.product.slug, 0);
+    if (paymentOutcome === 'success') {
+      if (lines.length > 0) {
+        for (const l of lines) setQuantity(l.product.slug, 0);
+      }
+      fetchLiveProductMap({ force: true })
+        .then((res) => setLiveMapOverride(res.map))
+        .catch(() => {});
     }
     if (paymentOutcome === 'failed') {
+      setDismissedFailedBanner(false);
       setOrderError('PayU payment was cancelled or failed verification. Stock was not deducted.');
     }
   }, [paymentOutcome]);
@@ -436,31 +450,64 @@ export function Cart() {
     }
   }
 
+  const showFailedBanner =
+    !dismissedFailedBanner && (paymentOutcome === 'failed' || Boolean(orderError));
+
   return (
     <Frame
       title="Enquiry cart"
       empty={
         !lines.length &&
         (paymentOutcome === 'success' ? (
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-emerald-900">
-            <p className="text-base font-bold">PayU Payment Confirmed &amp; Central Stock Updated</p>
-            <p className="mt-1 text-sm">
-              Transaction ID: <strong>{paymentTxnId || 'Confirmed'}</strong>
-            </p>
-          </div>
+          <OrderStatusBanner
+            status="confirmed"
+            title="Order Confirmed & Payment Received"
+            message="Your PayU payment succeeded and product stock has been updated."
+            referenceId={paymentTxnId || 'Confirmed'}
+          />
         ) : orderResult ? (
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-emerald-900">
-            <p className="text-base font-bold">Order confirmed &amp; central stock updated</p>
-            <p className="mt-1 text-sm">
-              Order ID: <strong>{orderResult._id}</strong> · Reference:{' '}
-              <code>{orderResult.idempotencyKey}</code>
-            </p>
-          </div>
+          <OrderStatusBanner
+            status="confirmed"
+            title="Order Confirmed & Central Stock Updated"
+            message="Your order has been confirmed and stock has been updated."
+            referenceId={`${orderResult._id} (${orderResult.idempotencyKey})`}
+          />
+        ) : showFailedBanner ? (
+          <OrderStatusBanner
+            status="failed"
+            title="Payment Failed — Order Not Confirmed"
+            message={
+              orderError ||
+              'PayU payment was cancelled or failed verification. Your product stock was NOT reduced.'
+            }
+            referenceId={paymentTxnId || undefined}
+            onDismiss={() => {
+              setDismissedFailedBanner(true);
+              setOrderError('');
+            }}
+          />
         ) : (
           'Add components to request one combined quote or place an order.'
         ))
       }
     >
+      {showFailedBanner && lines.length > 0 && (
+        <div className="mb-6">
+          <OrderStatusBanner
+            status="failed"
+            title="Payment Failed — Order Not Confirmed"
+            message={
+              orderError ||
+              'PayU payment was cancelled or failed verification. Your product stock was NOT reduced.'
+            }
+            referenceId={paymentTxnId || undefined}
+            onDismiss={() => {
+              setDismissedFailedBanner(true);
+              setOrderError('');
+            }}
+          />
+        </div>
+      )}
       <div className="grid items-start gap-6 lg:grid-cols-[1.7fr_1fr]">
         <section
           aria-label="Selected components"
@@ -567,10 +614,12 @@ export function Cart() {
             )}
             <button
               type="submit"
-              disabled={orderBusy || inStockLines.length === 0}
+              disabled={!payuStatus.loaded || orderBusy || inStockLines.length === 0}
               className="project-btn w-full disabled:opacity-50"
             >
-              {inStockLines.length === 0
+              {!payuStatus.loaded
+                ? 'Checking payment gateway…'
+                : inStockLines.length === 0
                 ? 'No in-stock items to bill'
                 : orderBusy
                 ? 'Validating stock…'
