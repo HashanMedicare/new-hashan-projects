@@ -5,10 +5,10 @@ import { siteInfo } from '../../data/siteInfo';
 export default function Footer() {
   return (
     <footer className="border-t border-slate-200 bg-navy-950 text-slate-300">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-14">
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-5 lg:gap-10">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8 lg:py-14">
+        <div className="grid grid-cols-2 gap-6 sm:gap-8 lg:grid-cols-5 lg:gap-10">
           {/* Brand */}
-          <div className="sm:col-span-2 lg:col-span-2">
+          <div className="col-span-2 lg:col-span-2">
             <Link
               to="/"
               className="inline-flex items-center rounded-xl bg-white px-3.5 py-2 shadow-xs"
@@ -123,7 +123,7 @@ export default function Footer() {
           </div>
 
           {/* Verified Contact Info */}
-          <div>
+          <div className="col-span-2 sm:col-span-2 lg:col-span-1">
             <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-white">
               Contact Details
             </h3>

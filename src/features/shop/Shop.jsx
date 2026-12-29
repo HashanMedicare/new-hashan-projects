@@ -131,7 +131,7 @@ export function ProductActions({ product }) {
           disabled={disableCart}
           aria-disabled={disableCart}
           className={`quote-button ${disableCart ? 'cursor-not-allowed opacity-50' : ''}`}
-          aria-label={'Add to cart: ' + name}
+          aria-label={(isUnavailable ? 'Stock unavailable: ' : 'Add to cart: ') + name}
           onClick={() => !disableCart && add(slug)}
         >
           <ShoppingCart size={16} />

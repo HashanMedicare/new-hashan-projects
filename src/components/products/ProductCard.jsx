@@ -55,7 +55,7 @@ export default function ProductCard({ product }) {
         )}
 
         <span
-          className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide backdrop-blur-xs ${
+          className={`absolute left-2 top-2 inline-flex max-w-[calc(100%-1rem)] items-center gap-1 truncate rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide backdrop-blur-xs sm:left-3 sm:top-3 sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-[11px] ${
             stockBadge.tone === 'in_stock'
               ? 'bg-teal-50/95 text-teal-800 ring-1 ring-teal-600/25'
               : stockBadge.tone === 'unavailable'
@@ -121,7 +121,7 @@ export default function ProductCard({ product }) {
             </Link>
             <Link
               to={`/products/${product.slug}`}
-              className="inline-flex items-center gap-1 rounded-lg bg-electric-50 px-3 py-1.5 text-xs font-semibold text-electric-700 transition hover:bg-electric-600 hover:text-white"
+              className="inline-flex items-center gap-1 rounded-lg bg-electric-50 px-2 py-1.5 text-[11px] font-semibold text-electric-700 transition hover:bg-electric-600 hover:text-white sm:px-3 sm:text-xs"
             >
               Details
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
