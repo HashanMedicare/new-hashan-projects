@@ -8,6 +8,7 @@ import {
   Cpu,
   Database,
   ExternalLink,
+  FolderKanban,
   Layers,
   LogOut,
   Plus,
@@ -17,6 +18,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import InventoryIntegrationPanel from '../components/admin/InventoryIntegrationPanel';
+import ProjectCategoriesPanel from '../components/admin/ProjectCategoriesPanel';
 import { mergeLiveProduct } from '../services/liveCatalog';
 import { categories, products } from '../data/products';
 import { siteInfo } from '../data/siteInfo';
@@ -422,6 +424,7 @@ export default function AdminPage() {
                 {[
                   { id: 'overview', label: 'Overview', icon: BarChart3 },
                   { id: 'components', label: 'Components', icon: Cpu },
+                  { id: 'shop-by-project', label: 'Shop by Project', icon: FolderKanban },
                   { id: 'inventory', label: 'Inventory Sync', icon: RefreshCw },
                   { id: 'projects', label: 'Ready-Made Projects', icon: Boxes },
                   { id: 'enquiries', label: 'Bulk Enquiries', icon: Layers },
@@ -961,6 +964,10 @@ export default function AdminPage() {
                   </ul>
                 )}
               </div>
+            )}
+
+            {activeTab === 'shop-by-project' && (
+              <ProjectCategoriesPanel isLiveMongo={isLiveMongo} />
             )}
 
             {activeTab === 'inventory' && <InventoryIntegrationPanel isLiveMongo={isLiveMongo} />}

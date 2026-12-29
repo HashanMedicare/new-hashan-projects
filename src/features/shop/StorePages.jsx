@@ -86,6 +86,7 @@ export function StoreBar() {
             {Object.entries({
               '/': 'Home',
               '/products': 'Components',
+              '/shop-by-project': 'Shop by Project',
               '/projects': 'Ready-made projects',
               '/projects/custom': 'Project builder',
               '/services': 'Services',

@@ -1,25 +1,36 @@
 import { useEffect, useState } from 'react';
-import { apiUrl } from '../lib/apiBase';
+import { apiUrl } from '../lib/apiBase.js';
 
 let cachedMap = null;
+let cachedStatus = 'loading';
 let inflightPromise = null;
 
 export async function fetchLiveProductMap() {
-  if (cachedMap) return cachedMap;
+  if (cachedMap && cachedStatus === 'live') {
+    return { map: cachedMap, status: cachedStatus };
+  }
   if (!inflightPromise) {
     inflightPromise = fetch(apiUrl('/api/products'))
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         const map = new Map();
-        if (data && Array.isArray(data.products)) {
+        if (data && data.configured && Array.isArray(data.products)) {
           for (const item of data.products) {
             if (item && item.slug) map.set(item.slug, item);
           }
+          cachedMap = map;
+          cachedStatus = 'live';
+        } else {
+          cachedMap = map;
+          cachedStatus = 'unavailable';
         }
-        cachedMap = map;
-        return map;
+        return { map: cachedMap, status: cachedStatus };
       })
-      .catch(() => new Map())
+      .catch(() => {
+        cachedMap = new Map();
+        cachedStatus = 'unavailable';
+        return { map: cachedMap, status: cachedStatus };
+      })
       .finally(() => {
         inflightPromise = null;
       });
@@ -27,35 +38,89 @@ export async function fetchLiveProductMap() {
   return inflightPromise;
 }
 
-export function mergeLiveProduct(product, liveMap) {
-  if (!product || !liveMap) return product;
-  const live = liveMap.get(product.slug);
-  if (!live) return product;
+export function mergeLiveProduct(product, liveMap, liveStatus = 'live') {
+  if (!product) return product;
+  const live = liveMap?.get(product.slug);
+  if (!live) {
+    return {
+      ...product,
+      liveStatus,
+      liveStockVerified: false,
+    };
+  }
+  const hasQty = typeof live.stockQty === 'number';
   return {
     ...product,
     price: typeof live.price === 'number' ? live.price : product.price,
     formattedPrice: live.formattedPrice || product.formattedPrice,
     isInStock: typeof live.isInStock === 'boolean' ? live.isInStock : product.isInStock,
     inventoryStatus: live.inventoryStatus || product.inventoryStatus,
-    stockQty: typeof live.stockQty === 'number' ? live.stockQty : product.stockQty,
+    stockQty: hasQty ? live.stockQty : product.stockQty,
     externalCode: live.externalCode || product.externalCode,
     sku: live.sku || product.sku,
     publishStatus: live.publishStatus || product.publishStatus,
+    projectAssignments: Array.isArray(live.projectAssignments)
+      ? live.projectAssignments
+      : product.projectAssignments || [],
+    liveStatus,
+    liveStockVerified: liveStatus === 'live' && hasQty,
+  };
+}
+
+export function getStockBadgeInfo(product) {
+  if (product?.liveStatus === 'unavailable') {
+    return { label: 'Stock unavailable', tone: 'unavailable', available: false };
+  }
+  if (product?.liveStockVerified) {
+    if (product.isInStock && product.stockQty > 0) {
+      return { label: `In Stock (${product.stockQty} left)`, tone: 'in_stock', available: true };
+    }
+    return { label: 'Out of Stock (0 left)', tone: 'out_of_stock', available: false };
+  }
+  if (product?.liveStatus === 'live') {
+    return { label: 'Stock unavailable', tone: 'unavailable', available: Boolean(product?.isInStock) };
+  }
+  return {
+    label: product?.isInStock ? 'Checking stock…' : 'Out of Stock',
+    tone: product?.isInStock ? 'loading' : 'out_of_stock',
+    available: Boolean(product?.isInStock),
   };
 }
 
 export function useLiveProductMap() {
-  const [liveMap, setLiveMap] = useState(cachedMap);
+  const [state, setState] = useState(() => ({
+    liveMap: cachedMap,
+    liveStatus: cachedStatus,
+  }));
 
   useEffect(() => {
     let active = true;
-    fetchLiveProductMap().then((map) => {
-      if (active && map && map.size > 0) setLiveMap(map);
+    fetchLiveProductMap().then(({ map, status }) => {
+      if (active) setState({ liveMap: map, liveStatus: status });
     });
     return () => {
       active = false;
     };
   }, []);
 
-  return liveMap;
+  return state.liveMap;
+}
+
+export function useLiveCatalogState() {
+  const [state, setState] = useState(() => ({
+    liveMap: cachedMap,
+    liveStatus: cachedStatus,
+  }));
+
+  useEffect(() => {
+    let active = true;
+    fetchLiveProductMap().then(({ map, status }) => {
+      if (active) setState({ liveMap: map, liveStatus: status });
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return state;
 }

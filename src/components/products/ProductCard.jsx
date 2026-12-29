@@ -2,6 +2,7 @@ import { ProductActions } from '../../features/shop/Shop';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Cpu, ArrowUpRight, MessageSquare } from 'lucide-react';
+import { getStockBadgeInfo } from '../../services/liveCatalog';
 
 const CATEGORY_LABELS = {
   sensors: 'Sensors',
@@ -20,7 +21,8 @@ export default function ProductCard({ product }) {
   const priceLabel =
     product?.formattedPrice ||
     (typeof product?.price === 'number' ? `₹${product.price.toFixed(2)}` : 'Price on enquiry');
-  const inStock = product?.isInStock;
+  const stockBadge = getStockBadgeInfo(product);
+  const inStock = stockBadge.tone === 'in_stock';
   const primaryCategory = product?.categories?.[0];
   const categoryLabel = primaryCategory ? CATEGORY_LABELS[primaryCategory] || primaryCategory : null;
 
@@ -45,27 +47,27 @@ export default function ProductCard({ product }) {
           </div>
         )}
 
-        {typeof inStock === 'boolean' && (
+        <span
+          className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide backdrop-blur-xs ${
+            stockBadge.tone === 'in_stock'
+              ? 'bg-teal-50/95 text-teal-800 ring-1 ring-teal-600/25'
+              : stockBadge.tone === 'unavailable'
+              ? 'bg-amber-50/95 text-amber-800 ring-1 ring-amber-300'
+              : 'bg-slate-100/95 text-slate-700 ring-1 ring-slate-300'
+          }`}
+        >
           <span
-            className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide backdrop-blur-xs ${
-              inStock
-                ? 'bg-teal-50/95 text-teal-800 ring-1 ring-teal-600/25'
-                : 'bg-slate-100/95 text-slate-700 ring-1 ring-slate-300'
+            className={`h-1.5 w-1.5 rounded-full ${
+              stockBadge.tone === 'in_stock'
+                ? 'bg-teal-600'
+                : stockBadge.tone === 'unavailable'
+                ? 'bg-amber-500'
+                : 'bg-slate-400'
             }`}
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${inStock ? 'bg-teal-600' : 'bg-slate-400'}`}
-              aria-hidden="true"
-            />
-            {inStock
-              ? typeof product?.stockQty === 'number'
-                ? `In Stock (${product.stockQty} left)`
-                : 'In Stock'
-              : typeof product?.stockQty === 'number'
-              ? 'Out of Stock (0 left)'
-              : 'Out of Stock'}
-          </span>
-        )}
+            aria-hidden="true"
+          />
+          {stockBadge.label}
+        </span>
       </Link>
 
       <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">

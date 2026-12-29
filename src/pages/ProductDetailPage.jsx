@@ -18,7 +18,7 @@ import { ProductActions } from '../features/shop/Shop';
 import ProductCard from '../components/products/ProductCard';
 import MissingInfoNotice from '../components/common/MissingInfoNotice';
 import { getRecentSlugs, recordRecentSlug } from '../services/recentlyViewed';
-import { mergeLiveProduct, useLiveProductMap } from '../services/liveCatalog';
+import { getStockBadgeInfo, mergeLiveProduct, useLiveCatalogState } from '../services/liveCatalog';
 
 export default function ProductDetailPage() {
   const { slug } = useParams();
@@ -27,9 +27,9 @@ export default function ProductDetailPage() {
   const [zoomOpen, setZoomOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('specs');
 
-  const liveMap = useLiveProductMap();
+  const { liveMap, liveStatus } = useLiveCatalogState();
   const baseProduct = (products || []).find((p) => p.slug === slug) || liveMap?.get(slug);
-  const product = mergeLiveProduct(baseProduct, liveMap);
+  const product = mergeLiveProduct(baseProduct, liveMap, liveStatus);
 
   useEffect(() => {
     setImgError(false);
@@ -229,29 +229,27 @@ export default function ProductDetailPage() {
                 {priceLabel}
               </span>
 
-              {typeof product.isInStock === 'boolean' && (
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-                    product.isInStock
-                      ? 'bg-teal-50 text-teal-800 ring-1 ring-teal-600/20'
-                      : 'bg-slate-100 text-slate-700 ring-1 ring-slate-300'
-                  }`}
-                >
-                  {product.isInStock ? (
-                    <>
+              {(() => {
+                const badge = getStockBadgeInfo(product);
+                return (
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                      badge.tone === 'in_stock'
+                        ? 'bg-teal-50 text-teal-800 ring-1 ring-teal-600/20'
+                        : badge.tone === 'unavailable'
+                        ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-300'
+                        : 'bg-slate-100 text-slate-700 ring-1 ring-slate-300'
+                    }`}
+                  >
+                    {badge.tone === 'in_stock' ? (
                       <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      {typeof product.stockQty === 'number'
-                        ? `In Stock · ${product.stockQty} left`
-                        : 'In Stock'}
-                    </>
-                  ) : (
-                    <>
+                    ) : (
                       <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                      {typeof product.stockQty === 'number' ? 'Out of Stock · 0 left' : 'Out of Stock'}
-                    </>
-                  )}
-                </span>
-              )}
+                    )}
+                    {badge.label}
+                  </span>
+                );
+              })()}
             </div>
 
             <p className="mt-3 text-xs text-slate-600">

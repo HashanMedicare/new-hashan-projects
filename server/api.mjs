@@ -17,6 +17,13 @@ import {
   isPayuConfigured,
   verifyPayuResponseHash,
 } from './payu.mjs';
+import {
+  deleteProjectCategory,
+  getProjectCategoryCatalog,
+  listProjectCategories,
+  updateProductProjectAssignment,
+  upsertProjectCategory,
+} from './projectCategories.mjs';
 
 const VALID_STATUSES = ['New', 'Reviewing', 'Quoted', 'Accepted', 'Rejected', 'Completed'];
 
@@ -675,6 +682,77 @@ export function createApiMiddleware(env = process.env) {
         res.setHeader('Location', 'https://new-hashan-projects.pages.dev/cart?payment=failed');
         res.end();
         return;
+      }
+    }
+
+    // Shop by Project Categories
+    if (urlPath === '/api/project-categories' && req.method === 'GET') {
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 200, { configured: false, categories: [] });
+        const includeHidden = (req.url || '').includes('includeHidden=1');
+        const categories = await listProjectCategories(db, { includeHidden });
+        return sendJson(res, 200, { configured: true, categories });
+      } catch {
+        return sendJson(res, 500, { error: 'Failed to load project categories.' });
+      }
+    }
+
+    if (urlPath === '/api/project-categories' && req.method === 'POST') {
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        const body = await readJsonBody(req, 128 * 1024);
+        const category = await upsertProjectCategory(db, body);
+        return sendJson(res, 201, { ok: true, category });
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: err.message || 'Failed to save category.' });
+      }
+    }
+
+    if (urlPath.startsWith('/api/project-categories/') && req.method === 'GET') {
+      try {
+        const rest = urlPath.slice('/api/project-categories/'.length);
+        const slug = decodeURIComponent(rest.replace(/\/catalog$/, ''));
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        const data = await getProjectCategoryCatalog(db, slug);
+        if (!data) return sendJson(res, 404, { error: 'Project category not found.' });
+        return sendJson(res, 200, { ok: true, ...data });
+      } catch {
+        return sendJson(res, 500, { error: 'Failed to load project category.' });
+      }
+    }
+
+    if (urlPath.startsWith('/api/project-categories/') && urlPath.endsWith('/assign') && req.method === 'POST') {
+      try {
+        const slug = decodeURIComponent(
+          urlPath.slice('/api/project-categories/'.length, -'/assign'.length)
+        );
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        const body = await readJsonBody(req);
+        const result = await updateProductProjectAssignment(db, {
+          productSlug: body.productSlug,
+          categorySlug: slug,
+          subcategorySlug: body.subcategorySlug || '',
+          action: body.action === 'remove' ? 'remove' : 'assign',
+        });
+        return sendJson(res, 200, result);
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: err.message || 'Failed to update assignment.' });
+      }
+    }
+
+    if (urlPath.startsWith('/api/project-categories/') && req.method === 'DELETE') {
+      try {
+        const slug = decodeURIComponent(urlPath.slice('/api/project-categories/'.length));
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        const result = await deleteProjectCategory(db, slug);
+        return sendJson(res, 200, result);
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: err.message || 'Failed to delete category.' });
       }
     }
 

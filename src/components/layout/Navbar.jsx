@@ -8,6 +8,7 @@ import { siteInfo } from '../../data/siteInfo';
 const navLinks = [
   { to: '/', label: 'Home', end: true },
   { to: '/products', label: 'Components' },
+  { to: '/shop-by-project', label: 'Shop by Project' },
   { to: '/projects', label: 'Ready-Made Projects', end: true },
   { to: '/projects/custom', label: 'Custom Project' },
   { to: '/about', label: 'About' },

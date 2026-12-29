@@ -1,11 +1,23 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Boxes, Cpu, Mail, MapPin, PencilRuler, Phone, ShieldCheck, Sparkles, Wrench } from 'lucide-react';
+import { ArrowRight, Boxes, Compass, Cpu, Mail, MapPin, PencilRuler, Phone, ShieldCheck, Sparkles, Wrench } from 'lucide-react';
 import { siteInfo, verifiedServices } from '../data/siteInfo';
 import { products } from '../data/products';
 import ProductCard from '../components/products/ProductCard';
 import Showcase from '../components/Showcase';
+import { apiUrl } from '../lib/apiBase';
 
 export default function HomePage() {
+  const [projectCategories, setProjectCategories] = useState([]);
+
+  useEffect(() => {
+    fetch(apiUrl('/api/project-categories'))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.categories)) setProjectCategories(data.categories.slice(0, 6));
+      })
+      .catch(() => {});
+  }, []);
   const inStock = products.filter((product) => product.isInStock);
   const featuredProducts = inStock.slice(0, 8);
   const sensorHighlights = inStock
@@ -101,6 +113,79 @@ export default function HomePage() {
                 {boardPowerHighlights.map((product) => (
                   <ProductCard key={product.id || product.slug} product={product} />
                 ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Shop by Project */}
+      <section className="border-t border-slate-200 bg-white py-12 sm:py-14">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-electric-700">
+                <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+                Shop by Project
+              </span>
+              <h2 className="mt-1 font-display text-2xl font-bold text-navy-900 sm:text-3xl">
+                Browse parts grouped by project type
+              </h2>
+            </div>
+            <Link
+              to="/shop-by-project"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-electric-600 hover:text-electric-700"
+            >
+              View all project categories
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+
+          {projectCategories.length > 0 ? (
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {projectCategories.map((cat) => (
+                <Link
+                  key={cat.slug}
+                  to={`/shop-by-project/${cat.slug}`}
+                  className="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-surface p-4 transition hover:border-electric-600 hover:bg-white hover:shadow-md"
+                >
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white border border-slate-200">
+                    {cat.image ? (
+                      <img src={cat.image} alt={cat.name} className="h-full w-full object-cover" />
+                    ) : (
+                      <Cpu className="h-7 w-7 text-electric-600" aria-hidden="true" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-display text-base font-bold text-navy-900 group-hover:text-electric-600">
+                      {cat.name}
+                    </h3>
+                    {cat.description && (
+                      <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">{cat.description}</p>
+                    )}
+                  </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-electric-600" />
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-surface p-6">
+              <p className="text-sm text-slate-700">
+                Explore curated project categories or describe your project idea for tailored component suggestions.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <Link
+                  to="/shop-by-project"
+                  className="rounded-xl bg-navy-900 px-4 py-2 text-xs font-semibold text-white hover:bg-navy-800"
+                >
+                  Shop by Project
+                </Link>
+                <Link
+                  to="/projects/custom"
+                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-navy-900 hover:border-electric-600"
+                >
+                  Request Custom Project
+                </Link>
               </div>
             </div>
           )}
