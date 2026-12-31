@@ -119,11 +119,6 @@ export default function Footer() {
                   Contact &amp; Enquiries
                 </Link>
               </li>
-              <li>
-                <Link to="/admin" className="transition hover:text-white">
-                  Admin Login
-                </Link>
-              </li>
             </ul>
           </div>
 
@@ -171,7 +166,20 @@ export default function Footer() {
           <p>
             &copy; {siteInfo.copyrightYear} {siteInfo.legalName} | All rights reserved.
           </p>
-          <p>Rajapalayam, Tamil Nadu</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+            <Link to="/refund-return-policy" className="transition hover:text-white">
+              Refund &amp; Return Policy
+            </Link>
+            <Link to="/shipping-policy" className="transition hover:text-white">
+              Shipping Policy
+            </Link>
+            <Link to="/privacy-policy" className="transition hover:text-white">
+              Privacy Policy
+            </Link>
+            <Link to="/terms-and-conditions" className="transition hover:text-white">
+              Terms &amp; Conditions
+            </Link>
+          </div>
         </div>
       </div>
     </footer>

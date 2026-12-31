@@ -30,6 +30,10 @@ const pages = {
   '/about': ['About us', 'Learn about Hashan Projects and its mission to support students with electronics kits and components.', 'index, follow'],
   '/admin': ['Admin portal', 'Manage Hashan Projects inventory sync, project categories, second-hand listings, and orders.', 'noindex, nofollow'],
   '/contact': ['Contact us', 'Contact Hashan Projects in Rajapalayam by phone or email about component pricing, availability and specifications.', 'index, follow'],
+  '/refund-return-policy': ['Refund & Return Policy', 'Refund, replacement, and return policy for electronic components ordered from Hashan Projects.', 'index, follow'],
+  '/shipping-policy': ['Shipping & Delivery Policy', 'Courier shipping charges, dispatch timelines, and Rajapalayam store pickup details for Hashan Projects.', 'index, follow'],
+  '/privacy-policy': ['Privacy Policy', 'How Hashan Innovations Private Limited collects, uses, and protects your order and contact information.', 'index, follow'],
+  '/terms-and-conditions': ['Terms & Conditions', 'Terms and conditions for purchasing electronic components and kits from Hashan Projects.', 'index, follow'],
 };
 
 function setMetaTag(selector, attrName, attrVal, content) {

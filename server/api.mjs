@@ -1,4 +1,6 @@
 import { ObjectId } from 'mongodb';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { getDb, isMongoConfigured } from './db.mjs';
 import {
   confirmPaidOrderAndDeductStock,
@@ -125,6 +127,123 @@ export function createApiMiddleware(env = process.env) {
   return async (req, res, next) => {
     const urlPath = (req.url || '').split('?')[0];
 
+    if (urlPath === '/api/meta-page' && req.method === 'GET') {
+      try {
+        const parsedUrl = new URL(req.url || '/', 'http://localhost');
+        const targetPath = String(parsedUrl.searchParams.get('path') || '/').trim();
+        const origin = 'https://www.hashanprojects.in';
+        let title = 'Hashan Projects | Electronic Components';
+        let desc =
+          'Discover electronic components, sensors, microcontrollers, and student project kits from Hashan Projects in Rajapalayam.';
+        let image = `${origin}/maker-components.webp`;
+        let canonical = `${origin}${targetPath.startsWith('/') ? targetPath : `/${targetPath}`}`;
+
+        const prodMatch = targetPath.match(/^\/products\/([a-z0-9-]+)$/i);
+        if (prodMatch) {
+          const slug = prodMatch[1].toLowerCase();
+          const db = await getDb(env);
+          let prod = db ? await db.collection('products').findOne({ slug }) : null;
+          if (!prod) {
+            try {
+              const rawCat = JSON.parse(
+                readFileSync(path.join(process.cwd(), 'src', 'data', 'catalog.json'), 'utf8')
+              );
+              prod = (rawCat.products || []).find((p) => p.slug === slug) || null;
+            } catch {
+              prod = null;
+            }
+          }
+          if (prod) {
+            const priceText =
+              typeof prod.price === 'number'
+                ? `₹${prod.price.toLocaleString('en-IN')}`
+                : prod.formattedPrice || '';
+            title = `${prod.name}${priceText ? ` — ${priceText}` : ''} | Hashan Projects`;
+            desc =
+              prod.description ||
+              `Buy ${prod.name}${priceText ? ` at ${priceText}` : ''} from Hashan Projects in Rajapalayam.`;
+            if (prod.image) {
+              image = /^https?:\/\//i.test(prod.image)
+                ? prod.image
+                : `${origin}${prod.image.startsWith('/') ? '' : '/'}${prod.image}`;
+            }
+            canonical = `${origin}/products/${prod.slug}`;
+          }
+        }
+
+        const esc = (s) =>
+          String(s || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+
+        let html = '';
+        for (const candidate of [
+          path.join(process.cwd(), 'dist', 'index.html'),
+          path.join(process.cwd(), 'index.html'),
+        ]) {
+          try {
+            html = readFileSync(candidate, 'utf8');
+            break;
+          } catch {
+            // Try next
+          }
+        }
+        if (!html) {
+          html = `<!doctype html><html lang="en"><head><title>${esc(title)}</title></head><body></body></html>`;
+        } else {
+          html = html
+            .replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(title)}</title>`)
+            .replace(
+              /<meta\s+name="description"[^>]*>/i,
+              `<meta name="description" content="${esc(desc)}" />`
+            )
+            .replace(
+              /<link\s+rel="canonical"[^>]*>/i,
+              `<link rel="canonical" href="${esc(canonical)}" />`
+            )
+            .replace(
+              /<meta\s+property="og:title"[^>]*>/i,
+              `<meta property="og:title" content="${esc(title)}" />`
+            )
+            .replace(
+              /<meta\s+property="og:description"[^>]*>/i,
+              `<meta property="og:description" content="${esc(desc)}" />`
+            )
+            .replace(
+              /<meta\s+property="og:url"[^>]*>/i,
+              `<meta property="og:url" content="${esc(canonical)}" />`
+            )
+            .replace(
+              /<meta\s+property="og:image"[^>]*>/i,
+              `<meta property="og:image" content="${esc(image)}" />`
+            )
+            .replace(
+              /<meta\s+name="twitter:title"[^>]*>/i,
+              `<meta name="twitter:title" content="${esc(title)}" />`
+            )
+            .replace(
+              /<meta\s+name="twitter:description"[^>]*>/i,
+              `<meta name="twitter:description" content="${esc(desc)}" />`
+            )
+            .replace(
+              /<meta\s+name="twitter:image"[^>]*>/i,
+              `<meta name="twitter:image" content="${esc(image)}" />`
+            );
+        }
+
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.end(html);
+        return;
+      } catch {
+        res.statusCode = 500;
+        res.end('Metadata render error');
+        return;
+      }
+    }
+
     if (urlPath === '/sitemap.xml' && req.method === 'GET') {
       try {
         const origin = 'https://www.hashanprojects.in';
@@ -146,6 +265,10 @@ export function createApiMiddleware(env = process.env) {
           '/events',
           '/about',
           '/contact',
+          '/refund-return-policy',
+          '/shipping-policy',
+          '/privacy-policy',
+          '/terms-and-conditions',
         ];
         const urls = new Set(staticPaths.map((p) => `${origin}${p}`));
         const db = await getDb(env);
@@ -517,6 +640,45 @@ export function createApiMiddleware(env = process.env) {
         });
       } catch {
         return sendJson(res, 500, { error: 'Failed to load products from MongoDB.' });
+      }
+    }
+
+    if (urlPath === '/api/admin/products/bulk-specs' && req.method === 'POST') {
+      const session = requireAdmin(req, res, env, 'products:write');
+      if (!session) return;
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        const body = await readJsonBody(req, 512 * 1024);
+        const rows = Array.isArray(body.items) ? body.items.slice(0, 500) : [];
+        if (rows.length === 0) {
+          return sendJson(res, 400, { error: 'Provide an items array with slug and specs/description.' });
+        }
+        let updated = 0;
+        for (const item of rows) {
+          const slug = String(item?.slug || '').trim();
+          if (!slug) continue;
+          const setFields = { updatedAt: new Date() };
+          if (typeof item.description === 'string' && item.description.trim()) {
+            setFields.description = item.description.trim();
+          }
+          if (typeof item.operatingVoltage === 'string') setFields.operatingVoltage = item.operatingVoltage.trim();
+          if (typeof item.pinDetails === 'string') setFields.pinDetails = item.pinDetails.trim();
+          if (typeof item.dimensions === 'string') setFields.dimensions = item.dimensions.trim();
+          if (typeof item.datasheetUrl === 'string' && isSafeImageUrl(item.datasheetUrl)) {
+            setFields.datasheetUrl = item.datasheetUrl.trim();
+          }
+          if (Array.isArray(item.specs)) {
+            setFields.specs = item.specs
+              .filter((s) => s && typeof s.label === 'string' && typeof s.value === 'string')
+              .slice(0, 30);
+          }
+          const r = await db.collection('products').updateOne({ slug }, { $set: setFields });
+          if (r.matchedCount) updated += 1;
+        }
+        return sendJson(res, 200, { ok: true, updated });
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: err.message || 'Bulk specs import failed.' });
       }
     }
 
@@ -1127,7 +1289,33 @@ export function createApiMiddleware(env = process.env) {
         }
 
         const validatedLines = await validateOrderItems(db, items, env, fetch);
-        const total = validatedLines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
+        const subtotal = validatedLines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
+        const deliveryMethod = body.deliveryMethod === 'pickup' ? 'pickup' : 'shipping';
+        const addr = body.shippingAddress && typeof body.shippingAddress === 'object' ? body.shippingAddress : {};
+        const shippingAddress =
+          deliveryMethod === 'shipping'
+            ? {
+                addressLine1: String(addr.addressLine1 || '').trim().slice(0, 200),
+                addressLine2: String(addr.addressLine2 || '').trim().slice(0, 200),
+                city: String(addr.city || '').trim().slice(0, 80),
+                state: String(addr.state || '').trim().slice(0, 80),
+                pincode: String(addr.pincode || '').trim().slice(0, 12),
+              }
+            : null;
+        if (deliveryMethod === 'shipping') {
+          if (
+            !shippingAddress.addressLine1 ||
+            !shippingAddress.city ||
+            !shippingAddress.state ||
+            !/^\d{6}$/.test(shippingAddress.pincode)
+          ) {
+            return sendJson(res, 400, {
+              error: 'Complete shipping address (street, city, state, and 6-digit PIN code) is required for delivery.',
+            });
+          }
+        }
+        const shippingFee = deliveryMethod === 'pickup' ? 0 : subtotal >= 999 ? 0 : 60;
+        const total = subtotal + shippingFee;
         if (
           body.expectedTotal !== undefined &&
           Math.abs(Number(body.expectedTotal) - total) >= 0.01
@@ -1151,7 +1339,7 @@ export function createApiMiddleware(env = process.env) {
 
         const reqOrigin = typeof body.returnOrigin === 'string' && ALLOWED_ORIGINS.has(body.returnOrigin)
           ? body.returnOrigin
-          : 'https://new-hashan-projects.pages.dev';
+          : 'https://www.hashanprojects.in';
 
         const host = req.headers.host || 'new-hashan-projects.vercel.app';
         const proto = host.startsWith('127.0.0.1') || host.startsWith('localhost') ? 'http' : 'https';
@@ -1164,6 +1352,10 @@ export function createApiMiddleware(env = process.env) {
           email,
           phone,
           contact: `${phone} / ${email}`,
+          deliveryMethod,
+          shippingAddress,
+          subtotalAmount: Number(subtotal.toFixed(2)),
+          shippingFee,
           items: validatedLines,
           totalAmount: Number(amount),
           status: 'pending_payment',
@@ -1497,6 +1689,75 @@ export function createApiMiddleware(env = process.env) {
         return sendJson(res, 200, result);
       } catch (err) {
         return sendJson(res, err.status || 500, { error: err.message || 'Failed to update request status.' });
+      }
+    }
+
+    // Public Contact Form Submission
+    if (urlPath === '/api/contact' && req.method === 'POST') {
+      const ip = getClientIp(req);
+      const limit = checkRateLimit('contact-form', ip, 10, 15 * 60 * 1000);
+      if (!limit.allowed) {
+        res.setHeader('Retry-After', String(limit.retryAfterSec || 60));
+        return sendJson(res, 429, { error: 'Too many messages sent. Please try again later.' });
+      }
+      try {
+        const body = await readJsonBody(req);
+        const name = String(body.name || '').trim().slice(0, 120);
+        const email = String(body.email || '').trim().slice(0, 160);
+        const phone = String(body.phone || '').trim().slice(0, 40);
+        const subject = String(body.subject || 'General Enquiry').trim().slice(0, 160);
+        const message = String(body.message || '').trim().slice(0, 3000);
+
+        if (!name || (!email && !phone) || !message) {
+          return sendJson(res, 400, {
+            error: 'Please provide your name, email or phone number, and message.',
+          });
+        }
+
+        const db = await getDb(env);
+        if (!db) {
+          return sendJson(res, 503, { error: 'Database is not configured to store messages.' });
+        }
+
+        const doc = {
+          name,
+          email,
+          phone,
+          subject,
+          message,
+          productSlug: typeof body.product === 'string' ? body.product.trim().slice(0, 120) : '',
+          status: 'New',
+          createdAt: new Date(),
+        };
+        const inserted = await db.collection('contact_messages').insertOne(doc);
+
+        const resendKey = String(env.RESEND_API_KEY || '').trim();
+        if (resendKey) {
+          const fromEmail =
+            String(env.RESEND_FROM_EMAIL || '').trim() || 'Hashan Projects <onboarding@resend.dev>';
+          await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${resendKey}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              from: fromEmail,
+              to: ['hashanprojects@gmail.com'],
+              reply_to: email || undefined,
+              subject: `Website Contact: ${subject} — ${name}`,
+              text: `Name: ${name}\nEmail: ${email || '-'}\nPhone: ${phone || '-'}\n\n${message}`,
+            }),
+          }).catch(() => null);
+        }
+
+        return sendJson(res, 201, {
+          ok: true,
+          id: String(inserted.insertedId),
+          message: 'Thank you! Your message has been received and our team will reply shortly.',
+        });
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: 'Unable to submit contact message.' });
       }
     }
 

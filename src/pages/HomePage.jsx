@@ -6,7 +6,7 @@ import { products } from '../data/products';
 import ProductCard from '../components/products/ProductCard';
 import Showcase from '../components/Showcase';
 import { apiUrl } from '../lib/apiBase';
-import { isProductAvailableFirst, mergeLiveProduct, sortWithUnavailableLast, useLiveCatalogState } from '../services/liveCatalog';
+import { getMergedCatalogList, isProductAvailableFirst, mergeLiveProduct, sortWithUnavailableLast, useLiveCatalogState } from '../services/liveCatalog';
 
 export default function HomePage() {
   const [projectCategories, setProjectCategories] = useState([]);
@@ -32,7 +32,7 @@ export default function HomePage() {
       .filter((p) => p.isSecondHand && p.publishStatus !== 'pending_review')
       .map((p) => mergeLiveProduct(p, liveMap, liveStatus))
   ).slice(0, 4);
-  const liveProducts = products.map((product) => mergeLiveProduct(product, liveMap, liveStatus));
+  const liveProducts = getMergedCatalogList(products, liveMap, liveStatus);
   const inStock = liveProducts.filter((product) => isProductAvailableFirst(product));
   const featuredProducts = inStock.slice(0, 8);
   const sensorHighlights = inStock
@@ -56,7 +56,7 @@ export default function HomePage() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <span className="text-xs font-semibold uppercase tracking-wider text-electric-700">
-                In stock as of {siteInfo.catalogSnapshotDate}
+                In stock &amp; ready to ship
               </span>
               <h2 className="mt-1 font-display text-2xl font-bold text-navy-900 sm:text-3xl">
                 Featured components
@@ -66,7 +66,7 @@ export default function HomePage() {
               to="/products"
               className="inline-flex items-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-navy-800"
             >
-              View All {products?.length || ''} Products
+              View All {liveProducts.length} Products
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>

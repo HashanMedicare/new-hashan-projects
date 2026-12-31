@@ -17,6 +17,7 @@ import { siteInfo } from '../../data/siteInfo';
 import ProductCard from '../../components/products/ProductCard';
 import { money } from './store';
 import { apiUrl } from '../../lib/apiBase';
+import { computeShippingFee, SHIPPING_CONFIG, STORE_PICKUP_INFO } from '../../config/shipping';
 import OrderStatusBanner from './OrderStatusBanner';
 import OrderInvoice from './OrderInvoice';
 import {
@@ -314,6 +315,12 @@ export function Cart() {
   const [customerName, setCustomerName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [deliveryMethod, setDeliveryMethod] = useState('shipping');
+  const [addressLine1, setAddressLine1] = useState('');
+  const [addressLine2, setAddressLine2] = useState('');
+  const [city, setCity] = useState('');
+  const [stateName, setStateName] = useState('Tamil Nadu');
+  const [pincode, setPincode] = useState('');
   const [payuStatus, setPayuStatus] = useState({ configured: false, mode: 'test', loaded: false });
   const [orderBusy, setOrderBusy] = useState(false);
   const [orderResult, setOrderResult] = useState(null);
@@ -336,10 +343,21 @@ export function Cart() {
   );
   const outOfStockLines = lines.filter((l) => !inStockLines.includes(l));
   const billableUnits = inStockLines.reduce((sum, l) => sum + l.quantity, 0);
-  const billableTotal = inStockLines.reduce(
+  const billableSubtotal = inStockLines.reduce(
     (sum, l) => sum + (Number(l.product.effectivePrice ?? l.product.price) || 0) * l.quantity,
     0
   );
+  const shippingFee = computeShippingFee({
+    deliveryMethod,
+    subtotalINR: billableSubtotal,
+  });
+  const billableTotal = billableSubtotal + shippingFee;
+  const allowPayuOnline =
+    payuStatus.configured &&
+    (payuStatus.mode === 'live' ||
+      import.meta.env.VITE_ALLOW_PAYU_TEST === 'true' ||
+      (typeof window !== 'undefined' &&
+        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')));
 
   const paymentParams = new URLSearchParams(location.search);
   const paymentOutcome = paymentParams.get('payment');
@@ -404,6 +422,12 @@ export function Cart() {
       setOrderError('Please enter your name, email, phone number, and at least one in-stock item.');
       return;
     }
+    if (deliveryMethod === 'shipping') {
+      if (!addressLine1.trim() || !city.trim() || !stateName.trim() || !/^\d{6}$/.test(pincode.trim())) {
+        setOrderError('Please enter your complete shipping address including a valid 6-digit PIN code.');
+        return;
+      }
+    }
     setOrderBusy(true);
     setOrderError('');
     try {
@@ -414,6 +438,17 @@ export function Cart() {
           customerName: customerName.trim(),
           email: email.trim(),
           phone: phone.trim(),
+          deliveryMethod,
+          shippingAddress:
+            deliveryMethod === 'shipping'
+              ? {
+                  addressLine1: addressLine1.trim(),
+                  addressLine2: addressLine2.trim(),
+                  city: city.trim(),
+                  state: stateName.trim(),
+                  pincode: pincode.trim(),
+                }
+              : null,
           returnOrigin: window.location.origin,
           expectedTotal: billableTotal,
           items: inStockLines.map((l) => ({ slug: l.product.slug, quantity: l.quantity })),
@@ -630,10 +665,29 @@ export function Cart() {
         </section>
         <aside className="project-panel space-y-4">
           <h2 className="text-lg font-bold">Order Summary</h2>
-          <p className="flex flex-wrap justify-between gap-2" role="status">
-            Billable total ({billableUnits} in-stock {billableUnits === 1 ? 'unit' : 'units'}){' '}
-            <strong>{money.format(billableTotal)}</strong>
-          </p>
+          <div className="space-y-1.5 text-sm" role="status">
+            <p className="flex justify-between gap-2 text-slate-700">
+              <span>
+                Subtotal ({billableUnits} in-stock {billableUnits === 1 ? 'unit' : 'units'})
+              </span>
+              <strong>{money.format(billableSubtotal)}</strong>
+            </p>
+            <p className="flex justify-between gap-2 text-slate-700">
+              <span>
+                {deliveryMethod === 'pickup' ? 'Store Pickup (Rajapalayam)' : 'Courier Delivery'}
+              </span>
+              <strong>{shippingFee === 0 ? 'FREE' : money.format(shippingFee)}</strong>
+            </p>
+            {deliveryMethod === 'shipping' && billableSubtotal > 0 && billableSubtotal < SHIPPING_CONFIG.freeShippingThresholdINR && (
+              <p className="text-xs text-teal-700">
+                Add {money.format(SHIPPING_CONFIG.freeShippingThresholdINR - billableSubtotal)} more for free shipping.
+              </p>
+            )}
+            <p className="flex justify-between gap-2 border-t border-slate-200 pt-2 text-base font-bold text-navy-900">
+              <span>Grand Total</span>
+              <span>{money.format(billableTotal)}</span>
+            </p>
+          </div>
           {outOfStockLines.length > 0 && (
             <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
               Excluded from billing (out of stock):{' '}
@@ -642,14 +696,45 @@ export function Cart() {
           )}
 
           <form
-            onSubmit={payuStatus.configured ? handlePayuCheckout : handlePlaceOrder}
+            onSubmit={allowPayuOnline ? handlePayuCheckout : handlePlaceOrder}
             className="space-y-3 border-t border-slate-200 pt-4"
           >
             <h3 className="text-sm font-bold text-slate-900">
-              {payuStatus.configured
-                ? `Pay Online with PayU (${payuStatus.mode === 'live' ? 'Live' : 'Test Mode'})`
-                : 'Confirm Order (Live Inventory)'}
+              {allowPayuOnline ? 'Delivery & Online Payment (PayU)' : 'Delivery & Order Confirmation'}
             </h3>
+
+            {/* Delivery vs Store Pickup */}
+            <div className="grid grid-cols-2 gap-2 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setDeliveryMethod('shipping')}
+                className={`rounded-xl border px-3 py-2 text-center transition ${
+                  deliveryMethod === 'shipping'
+                    ? 'border-electric-600 bg-electric-50 text-electric-700'
+                    : 'border-slate-200 bg-white text-slate-700'
+                }`}
+              >
+                Courier Delivery
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeliveryMethod('pickup')}
+                className={`rounded-xl border px-3 py-2 text-center transition ${
+                  deliveryMethod === 'pickup'
+                    ? 'border-electric-600 bg-electric-50 text-electric-700'
+                    : 'border-slate-200 bg-white text-slate-700'
+                }`}
+              >
+                Store Pickup (Free)
+              </button>
+            </div>
+
+            {deliveryMethod === 'pickup' && (
+              <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                Pickup at <strong>{STORE_PICKUP_INFO.locationName}</strong>: {STORE_PICKUP_INFO.address}
+              </p>
+            )}
+
             <input
               type="text"
               required
@@ -660,7 +745,7 @@ export function Cart() {
             />
             <input
               type="email"
-              required={payuStatus.configured}
+              required={allowPayuOnline}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Email address"
@@ -674,6 +759,56 @@ export function Cart() {
               placeholder="Phone number"
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             />
+
+            {deliveryMethod === 'shipping' && (
+              <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                <p className="text-xs font-semibold text-slate-700">Shipping Address</p>
+                <input
+                  type="text"
+                  required
+                  value={addressLine1}
+                  onChange={(e) => setAddressLine1(e.target.value)}
+                  placeholder="Door No. / Street Address"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                />
+                <input
+                  type="text"
+                  value={addressLine2}
+                  onChange={(e) => setAddressLine2(e.target.value)}
+                  placeholder="Area / Landmark (optional)"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    required
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="City / Town"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={stateName}
+                    onChange={(e) => setStateName(e.target.value)}
+                    placeholder="State"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <input
+                  type="text"
+                  required
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={pincode}
+                  onChange={(e) => setPincode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="6-digit PIN Code"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                />
+              </div>
+            )}
+
             {orderError && (
               <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
                 {orderError}
@@ -690,10 +825,30 @@ export function Cart() {
                 ? 'No in-stock items to bill'
                 : orderBusy
                 ? 'Validating stock…'
-                : payuStatus.configured
+                : allowPayuOnline
                 ? `Pay ${money.format(billableTotal)} via PayU`
-                : `Place Order (${money.format(billableTotal)})`}
+                : `Confirm Order (${money.format(billableTotal)})`}
             </button>
+
+            <p className="text-[11px] leading-relaxed text-slate-500">
+              By placing an order you agree to our{' '}
+              <Link to="/terms-and-conditions" className="text-electric-700 underline">
+                Terms
+              </Link>
+              ,{' '}
+              <Link to="/shipping-policy" className="text-electric-700 underline">
+                Shipping Policy
+              </Link>
+              ,{' '}
+              <Link to="/refund-return-policy" className="text-electric-700 underline">
+                Refund Policy
+              </Link>{' '}
+              and{' '}
+              <Link to="/privacy-policy" className="text-electric-700 underline">
+                Privacy Policy
+              </Link>
+              .
+            </p>
           </form>
         </aside>
       </div>

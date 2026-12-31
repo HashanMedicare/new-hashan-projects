@@ -7,7 +7,7 @@ import { siteInfo } from '../data/siteInfo';
 import ProductCard from '../components/products/ProductCard';
 import ProductFilters, { SORT_OPTIONS } from '../components/products/ProductFilters';
 import { getRecentSlugs } from '../services/recentlyViewed';
-import { mergeLiveProduct, useLiveCatalogState } from '../services/liveCatalog';
+import { getMergedCatalogList, useLiveCatalogState } from '../services/liveCatalog';
 
 export default function ProductsPage() {
   const [searchParams] = useSearchParams();
@@ -53,14 +53,17 @@ export default function ProductsPage() {
     Boolean(query.trim()) || selectedCategory !== 'all' || stockOnly || hasPriceFilter;
 
   const { liveMap, liveStatus } = useLiveCatalogState();
+  const mergedCatalog = useMemo(
+    () => getMergedCatalogList(allProducts, liveMap, liveStatus),
+    [liveMap, liveStatus]
+  );
   const recentlyViewed = useMemo(
     () =>
       getRecentSlugs()
-        .map((s) => allProducts.find((p) => p.slug === s))
+        .map((s) => mergedCatalog.find((p) => p.slug === s))
         .filter(Boolean)
-        .map((p) => mergeLiveProduct(p, liveMap, liveStatus))
         .slice(0, 4),
-    [liveMap, liveStatus]
+    [mergedCatalog]
   );
 
   return (
@@ -77,8 +80,8 @@ export default function ProductsPage() {
             </h1>
             <p role="status" className="mt-1 text-sm text-slate-600">
               Showing <span className="font-semibold text-navy-900">{products.length}</span>{' '}
-              {products.length === 1 ? 'product' : 'products'} &middot; Prices and stock as of{' '}
-              {siteInfo.catalogSnapshotDate}. Confirm before ordering.
+              {products.length === 1 ? 'product' : 'products'} &middot; Live catalog prices and
+              stock.
             </p>
           </div>
 

@@ -4,7 +4,8 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { preview } from 'vite'
 import { products } from '../src/data/products.js'
 import { tutorials } from '../src/data/tutorials.js'
-import { readFilters, selectProducts } from '../src/services/catalog.js'
+import { getSortComparator, readFilters, selectProducts } from '../src/services/catalog.js'
+import { sortWithUnavailableLast } from '../src/services/liveCatalog.js'
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 4302 } })
 let browser
@@ -34,10 +35,10 @@ try {
     }
   }
   const resize = width => page.setViewportSize({width, height:850})
-  const routes = new Set(['/', '/products', '/shop-by-project', '/second-hand', '/projects', '/projects/custom', '/project-builder', '/brands', '/bulk-enquiry', '/tutorials', '/cart', '/orders', '/wishlist', '/compare', '/about', '/admin', '/contact', '/services', '/portfolio', '/blog', '/events', '/programs', ...products.map(p => '/products/' + p.slug), ...tutorials.map(t => '/tutorials/' + t.slug)])
+  const routes = new Set(['/', '/products', '/shop-by-project', '/second-hand', '/projects', '/projects/custom', '/project-builder', '/brands', '/bulk-enquiry', '/tutorials', '/cart', '/orders', '/wishlist', '/compare', '/about', '/admin', '/contact', '/services', '/portfolio', '/blog', '/events', '/programs', '/refund-return-policy', '/shipping-policy', '/privacy-policy', '/terms-and-conditions', ...products.map(p => '/products/' + p.slug), ...tutorials.map(t => '/tutorials/' + t.slug)])
   const listings = await (await context.request.get('/projects.json')).json()
   for (const item of listings) routes.add('/projects/' + item.slug)
-  for (const path of ['/', '/products', '/shop-by-project', '/second-hand', '/products/mpu-9250', '/projects', '/projects/custom', '/project-builder', '/brands', '/bulk-enquiry', '/tutorials', '/cart', '/orders', '/wishlist', '/compare', '/contact', '/about', '/admin', '/services', '/portfolio', '/blog', '/events', '/programs']) {
+  for (const path of ['/', '/products', '/shop-by-project', '/second-hand', '/products/mpu-9250', '/projects', '/projects/custom', '/project-builder', '/brands', '/bulk-enquiry', '/tutorials', '/cart', '/orders', '/wishlist', '/compare', '/contact', '/about', '/services', '/portfolio', '/blog', '/events', '/programs', '/refund-return-policy', '/shipping-policy', '/privacy-policy', '/terms-and-conditions']) {
     await go(path)
     for (const width of [320,360,375,390,414,430,768,1024,1440]) {
       await resize(width)
@@ -59,7 +60,11 @@ try {
   await page.locator('nav[aria-label="Primary"] .store-navigation a[href="/products"]').click()
   const search = page.getByLabel('Search catalog',{exact:true})
   async function checkRows() {
-    const expected = selectProducts(readFilters(new URL(page.url()).searchParams))
+    const filters = readFilters(new URL(page.url()).searchParams)
+    const expected = sortWithUnavailableLast(
+      selectProducts(filters),
+      getSortComparator(filters.sortBy)
+    )
     const cards = page.locator('main article')
     await page.waitForFunction(slugs => {
       const nodes = [...document.querySelectorAll('main article')]
@@ -95,14 +100,13 @@ try {
   await page.locator('#subject').waitFor()
   assert.match(await page.locator('#subject').inputValue(), /MPU 9250/)
   assert.ok(await page.locator('main a[href="tel:+919942431062"]').count())
-  assert.ok(await page.locator('main button[type="submit"]').isDisabled())
+  assert.equal(await page.locator('main button[type="submit"]').isDisabled(), false)
   await page.locator('#firstName').fill('Test')
   await page.locator('#lastName').fill('User')
   await page.locator('#email').fill('test@example.org')
   await page.locator('#message').fill('A & B? ₹550')
-  const mail = new URL(await page.locator('main form a[href^="mailto:"]').getAttribute('href'))
-  assert.equal(mail.pathname, 'hashanprojects@gmail.com')
-  assert.equal(mail.searchParams.get('body'), 'A & B? ₹550\r\n\r\nTest User\r\ntest@example.org')
+  const waHref = await page.locator('main form a[href^="https://wa.me/"]').getAttribute('href')
+  assert.match(waHref || '', /^https:\/\/wa\.me\/919942431062\?text=/)
   console.log('Desktop and enquiry checks passed')
 
   for (const path of ['/services', '/programs', '/events']) {
@@ -127,8 +131,10 @@ try {
   await page.getByRole('dialog').waitFor({state:'hidden'})
   assert.ok(await button('Filters').evaluate(el => el === document.activeElement))
   await button('Filters').click()
-  await page.getByRole('dialog').getByRole('button',{name:/^3D Parts/}).click()
+  assert.equal(await page.getByRole('dialog').getByRole('button', { name: /^3D Parts/ }).count(), 0)
+  await page.getByRole('dialog').getByRole('button', { name: /^Sensors/ }).click()
   await button('Show Results').click()
+  await search.fill('NoMatchXYZ')
   await button('Reset All Filters').click()
   await checkRows()
   await go('/products/not-a-real-item')

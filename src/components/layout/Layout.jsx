@@ -1,5 +1,6 @@
 import { StoreBar } from '../../features/shop/StorePages';
 import CursorGlow from '../common/CursorGlow';
+import WhatsAppButton from '../common/WhatsAppButton';
 import Navbar from './Navbar';
 import Footer from './Footer';
 
@@ -21,6 +22,7 @@ export default function Layout({ children }) {
         {children}
       </main>
       <Footer />
+      <WhatsAppButton />
     </div>
   );
 }

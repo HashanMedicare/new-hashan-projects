@@ -10,7 +10,8 @@ export function isPayuConfigured(env = process.env) {
 }
 
 export function getPayuMode(env = process.env) {
-  return (env.PAYU_MODE || 'test').trim().toLowerCase() === 'live' ? 'live' : 'test';
+  const mode = String(env.PAYU_ENV || env.PAYU_MODE || 'test').trim().toLowerCase();
+  return mode === 'live' || mode === 'production' ? 'live' : 'test';
 }
 
 export function getPayuActionUrl(env = process.env) {

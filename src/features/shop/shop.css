@@ -88,14 +88,17 @@
   border-color: #b6cefa;
 }
 .shop-actions .quote-button {
-  font-size: 13px;
+  font-size: 12.5px;
+  line-height: 1.25;
   font-weight: 600;
-  flex: 1;
+  flex: 1 1 115px;
+  min-width: 0;
   background: #185ae5;
   color: white;
   border: 0;
-  padding-inline: 8px;
-  white-space: nowrap;
+  padding: 8px 10px;
+  text-align: center;
+  white-space: normal;
 }
 .shop-actions > *:hover {
   border-color: #185ae5;

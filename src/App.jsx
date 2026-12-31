@@ -26,6 +26,7 @@ const ShopByProjectPage = lazy(() => import('./pages/ShopByProjectPage'));
 const ProjectCategoryPage = lazy(() => import('./pages/ProjectCategoryPage'));
 const SecondHandPage = lazy(() => import('./pages/SecondHandPage'));
 const OrdersPage = lazy(() => import('./pages/OrdersPage'));
+const PolicyPage = lazy(() => import('./pages/PolicyPage'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -118,6 +119,10 @@ export default function App() {
               <Route path="/about" element={<AboutPage />} />
               <Route path="/admin" element={<AdminRedirect />} />
               <Route path="/contact" element={<ContactPage />} />
+              <Route path="/refund-return-policy" element={<PolicyPage type="refund" />} />
+              <Route path="/shipping-policy" element={<PolicyPage type="shipping" />} />
+              <Route path="/privacy-policy" element={<PolicyPage type="privacy" />} />
+              <Route path="/terms-and-conditions" element={<PolicyPage type="terms" />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </Suspense>

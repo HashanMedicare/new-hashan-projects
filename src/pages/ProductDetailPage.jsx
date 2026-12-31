@@ -18,7 +18,7 @@ import { ProductActions } from '../features/shop/Shop';
 import ProductCard from '../components/products/ProductCard';
 import MissingInfoNotice from '../components/common/MissingInfoNotice';
 import { getRecentSlugs, recordRecentSlug } from '../services/recentlyViewed';
-import { getStockBadgeInfo, mergeLiveProduct, useLiveCatalogState } from '../services/liveCatalog';
+import { getMergedCatalogList, getStockBadgeInfo, mergeLiveProduct, useLiveCatalogState } from '../services/liveCatalog';
 
 export default function ProductDetailPage() {
   const { slug } = useParams();
@@ -28,8 +28,11 @@ export default function ProductDetailPage() {
   const [activeTab, setActiveTab] = useState('specs');
 
   const { liveMap, liveStatus } = useLiveCatalogState();
-  const baseProduct = (products || []).find((p) => p.slug === slug) || liveMap?.get(slug);
-  const product = mergeLiveProduct(baseProduct, liveMap, liveStatus);
+  const mergedCatalog = useMemo(
+    () => getMergedCatalogList(products, liveMap, liveStatus),
+    [liveMap, liveStatus]
+  );
+  const product = mergedCatalog.find((p) => p.slug === slug) || mergeLiveProduct(liveMap?.get(slug), liveMap, liveStatus);
 
   useEffect(() => {
     setImgError(false);
@@ -112,10 +115,10 @@ export default function ProductDetailPage() {
   const recentlyViewed = useMemo(() => {
     const slugs = getRecentSlugs().filter((s) => s !== slug);
     return slugs
-      .map((s) => products.find((p) => p.slug === s))
+      .map((s) => mergedCatalog.find((p) => p.slug === s))
       .filter(Boolean)
       .slice(0, 4);
-  }, [slug]);
+  }, [slug, mergedCatalog]);
 
   if (!product) {
     return (
@@ -151,7 +154,7 @@ export default function ProductDetailPage() {
     .map((cSlug) => categories?.find((c) => c.slug === cSlug) || { slug: cSlug, name: cSlug })
     .filter(Boolean);
 
-  const relatedProducts = (products || [])
+  const relatedProducts = mergedCatalog
     .filter(
       (p) =>
         p.slug !== product.slug &&
@@ -305,7 +308,9 @@ export default function ProductDetailPage() {
             </div>
 
             <p className="mt-3 text-xs text-slate-600">
-              Price and stock as of {siteInfo.catalogSnapshotDate}. Please confirm before ordering.
+              {liveStatus === 'live'
+                ? 'Live inventory price and stock availability.'
+                : 'Checking live inventory status.'}
             </p>
 
             {product?.isSecondHand && (
@@ -371,19 +376,65 @@ export default function ProductDetailPage() {
               </div>
 
               <div className="mt-4">
-                {activeTab === 'specs' &&
-                  (product.specs?.length ? (
-                    <dl className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-surface">
-                      {product.specs.map((spec) => (
-                        <div key={spec.label} className="grid grid-cols-3 gap-4 px-4 py-3 text-sm">
-                          <dt className="font-medium text-slate-600">{spec.label}</dt>
-                          <dd className="col-span-2 font-medium text-navy-900">{spec.value}</dd>
+                {activeTab === 'specs' && (() => {
+                  const combinedSpecs = [
+                    ...(Array.isArray(product.specs) ? product.specs : []),
+                    ...(product.operatingVoltage
+                      ? [{ label: 'Operating Voltage', value: product.operatingVoltage }]
+                      : []),
+                    ...(product.pinDetails
+                      ? [{ label: 'Pin Details', value: product.pinDetails }]
+                      : []),
+                    ...(product.dimensions
+                      ? [{ label: 'Dimensions / Size', value: product.dimensions }]
+                      : []),
+                  ];
+                  if (combinedSpecs.length > 0) {
+                    return (
+                      <dl className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-surface">
+                        {combinedSpecs.map((spec) => (
+                          <div key={spec.label} className="grid grid-cols-3 gap-4 px-4 py-3 text-sm">
+                            <dt className="font-medium text-slate-600">{spec.label}</dt>
+                            <dd className="col-span-2 font-medium text-navy-900">{spec.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    );
+                  }
+                  return (
+                    <div className="rounded-2xl border border-slate-200 bg-surface p-4 text-sm text-slate-700">
+                      <dl className="space-y-2">
+                        {(product.externalCode || product.sku) && (
+                          <div className="flex justify-between gap-4">
+                            <dt className="text-slate-600">Part / SKU</dt>
+                            <dd className="font-mono font-semibold text-navy-900">
+                              {product.externalCode || product.sku}
+                            </dd>
+                          </div>
+                        )}
+                        <div className="flex justify-between gap-4">
+                          <dt className="text-slate-600">Category</dt>
+                          <dd className="font-medium text-navy-900">
+                            {productCategories.map((c) => c.name).join(', ') || 'Electronics'}
+                          </dd>
                         </div>
-                      ))}
-                    </dl>
-                  ) : (
-                    <MissingInfoNotice description="Specifications are not listed yet. Ask our team about dimensions, operating voltage, pinout, or project compatibility." />
-                  ))}
+                      </dl>
+                      <p className="mt-3 border-t border-slate-200 pt-3 text-xs text-slate-600">
+                        Need operating voltage, pinout, or dimensions before ordering?{' '}
+                        <a
+                          href={`https://wa.me/${siteInfo.whatsappNumber || '919942431062'}?text=${encodeURIComponent(
+                            `Hello Hashan Projects, please share specs/pinout for ${product.name}.`
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-semibold text-emerald-700 hover:underline"
+                        >
+                          Ask on WhatsApp &rarr;
+                        </a>
+                      </p>
+                    </div>
+                  );
+                })()}
 
                 {activeTab === 'datasheet' && (
                   <div className="space-y-3">

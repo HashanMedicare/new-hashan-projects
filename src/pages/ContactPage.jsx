@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertCircle, Check, Copy, ExternalLink, Mail, MapPin, Phone, Send } from 'lucide-react';
+import { AlertCircle, Check, Copy, ExternalLink, Mail, MapPin, MessageCircle, Phone, Send } from 'lucide-react';
 import { siteInfo, verifiedServices, verifiedPrograms, verifiedEvents } from '../data/siteInfo';
 import { products } from '../data/products';
 import { itemRef } from '../features/projects/model';
+import { apiUrl } from '../lib/apiBase';
 import MissingInfoNotice from '../components/common/MissingInfoNotice';
 
 export default function ContactPage() {
@@ -27,19 +28,54 @@ function EnquiryPage({ productSlug }) {
     firstName: '',
     lastName: '',
     email: '',
+    phone: '',
     subject: topic ? `Enquiry: ${topic}` : '',
     message: topic
       ? `Hello Hashan Projects team, I would like to enquire about ${topic}${price}.`
       : '',
   });
+  const [submitting, setSubmitting] = useState(false);
+  const [submitSuccess, setSubmitSuccess] = useState('');
+  const [submitError, setSubmitError] = useState('');
 
   const name = [formState.firstName.trim(), formState.lastName.trim()].filter(Boolean).join(' ');
-  const signature = [name, formState.email.trim()].filter(Boolean).join('\r\n');
-  const body = [formState.message, signature].filter(Boolean).join('\r\n\r\n');
   const subject = formState.subject.trim() || 'Website Enquiry';
-  const draftUrl = `mailto:${siteInfo.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const whatsappHref = `https://wa.me/${siteInfo.whatsappNumber || '919942431062'}?text=${encodeURIComponent(
+    formState.message || `Hello Hashan Projects, I have an enquiry${topic ? ` about ${topic}` : ''}.`
+  )}`;
 
   const [copiedField, setCopiedField] = useState('');
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setSubmitting(true);
+    setSubmitError('');
+    setSubmitSuccess('');
+    try {
+      const res = await fetch(apiUrl('/api/contact'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          email: formState.email.trim(),
+          phone: formState.phone.trim(),
+          subject,
+          message: formState.message.trim(),
+          product: productSlug || '',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Unable to send message.');
+      setSubmitSuccess(
+        data.message || 'Thank you! Your message has been sent and our team will contact you shortly.'
+      );
+      setFormState((prev) => ({ ...prev, message: '', subject: '' }));
+    } catch (err) {
+      setSubmitError(err.message || 'Unable to send message. Please try WhatsApp or call us.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   const handleCopy = async (field, value) => {
     try {
@@ -185,19 +221,17 @@ function EnquiryPage({ productSlug }) {
                 Share your component list, student kit request, or question below.
               </p>
 
-              {/* Honest status banner: form is not yet connected to a backend */}
               <div
                 className="mt-4 flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-navy-900"
                 role="status"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-electric-700" aria-hidden="true" />
                 <div>
-                  <p className="font-semibold">Send your enquiry by email</p>
+                  <p className="font-semibold">Direct Enquiry &amp; Fast Response</p>
                   <p className="mt-0.5 text-slate-700">
-                    This form prepares an email draft for your mail app rather than sending directly
-                    from the website. Click &ldquo;Open Email Draft&rdquo; below, email{' '}
+                    Submit your message directly below, chat on WhatsApp, email{' '}
                     <a
-                      href={draftUrl}
+                      href={`mailto:${siteInfo.email}`}
                       className="font-semibold underline"
                     >
                       {siteInfo.email}
@@ -212,9 +246,9 @@ function EnquiryPage({ productSlug }) {
               </div>
 
               <form
-                onSubmit={(e) => e.preventDefault()}
+                onSubmit={handleSubmit}
                 className="mt-6 space-y-5"
-                aria-label="Enquiry form preview"
+                aria-label="Enquiry form"
               >
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
@@ -252,19 +286,35 @@ function EnquiryPage({ productSlug }) {
                   </div>
                 </div>
 
-                <div>
-                  <label htmlFor="email" className="block text-sm font-medium text-navy-900">
-                    Email Address <span className="text-rose-600">*</span>
-                  </label>
-                  <input
-                    id="email"
-                    name="email"
-                    type="email"
-                    required
-                    value={formState.email}
-                    onChange={handleChange}
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-surface px-3.5 py-2.5 text-sm text-slate-900 focus:border-electric-600 focus:bg-white focus:outline-none"
-                  />
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="email" className="block text-sm font-medium text-navy-900">
+                      Email Address <span className="text-rose-600">*</span>
+                    </label>
+                    <input
+                      id="email"
+                      name="email"
+                      type="email"
+                      required
+                      value={formState.email}
+                      onChange={handleChange}
+                      className="mt-1.5 w-full rounded-xl border border-slate-200 bg-surface px-3.5 py-2.5 text-sm text-slate-900 focus:border-electric-600 focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="phone" className="block text-sm font-medium text-navy-900">
+                      Phone / WhatsApp
+                    </label>
+                    <input
+                      id="phone"
+                      name="phone"
+                      type="tel"
+                      value={formState.phone}
+                      onChange={handleChange}
+                      placeholder="+91..."
+                      className="mt-1.5 w-full rounded-xl border border-slate-200 bg-surface px-3.5 py-2.5 text-sm text-slate-900 focus:border-electric-600 focus:bg-white focus:outline-none"
+                    />
+                  </div>
                 </div>
 
                 <div>
@@ -298,23 +348,41 @@ function EnquiryPage({ productSlug }) {
                   />
                 </div>
 
+                {submitSuccess && (
+                  <div
+                    role="status"
+                    className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900"
+                  >
+                    {submitSuccess}
+                  </div>
+                )}
+                {submitError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
+                  >
+                    {submitError}
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
                   <button
                     type="submit"
-                    disabled
-                    title="Online submission awaiting backend connection"
-                    className="inline-flex cursor-not-allowed items-center gap-2 rounded-xl bg-slate-300 px-6 py-3 text-sm font-semibold text-slate-600"
+                    disabled={submitting}
+                    className="inline-flex items-center gap-2 rounded-xl bg-electric-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-electric-700 disabled:opacity-50"
                   >
                     <Send className="h-4 w-4" aria-hidden="true" />
-                    Online submission unavailable
+                    {submitting ? 'Sending…' : 'Send Message'}
                   </button>
 
                   <a
-                    href={draftUrl}
-                    className="inline-flex items-center gap-2 rounded-xl bg-electric-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-electric-700"
+                    href={whatsappHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800"
                   >
-                    <Mail className="h-4 w-4" aria-hidden="true" />
-                    Open Email Draft
+                    <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                    Chat on WhatsApp
                   </a>
                 </div>
               </form>

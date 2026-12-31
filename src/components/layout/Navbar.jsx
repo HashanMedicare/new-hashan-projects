@@ -10,7 +10,7 @@ const navLinks = [
   { to: '/products', label: 'Components' },
   { to: '/shop-by-project', label: 'Shop by Project' },
   { to: '/second-hand', label: 'Second-Hand' },
-  { to: '/projects', label: 'Ready-Made Projects', end: true },
+  { to: '/project-builder', label: 'Project Builder' },
   { to: '/projects/custom', label: 'Custom Project' },
   { to: '/about', label: 'About' },
 ];

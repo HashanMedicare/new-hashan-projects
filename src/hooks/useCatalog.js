@@ -18,41 +18,38 @@ export default function useCatalog() {
     setParams(next, { replace, preventScrollReset: true })
   }
 
-  const baseList = selectProducts(filters).map(p => mergeLiveProduct(p, liveMap, liveStatus))
-  const extraLive = []
-  if (liveMap) {
-    const baseSlugs = new Set(baseProducts.map(p => p.slug))
-    const needle = filters.query.toLowerCase().replace(/[\s-]+/g, '')
-    for (const [slug, lp] of liveMap.entries()) {
-      if (baseSlugs.has(slug) || lp.publishStatus === 'pending_review') continue
-      const merged = mergeLiveProduct(lp, liveMap, liveStatus)
-      const pPrice = Number(merged.effectivePrice ?? merged.price ?? 0)
-      if (
-        (filters.selectedCategory === 'all' || (merged.categories || []).includes(filters.selectedCategory)) &&
-        (!filters.stockOnly || merged.isInStock) &&
-        pPrice >= filters.priceRange[0] &&
-        pPrice <= filters.priceRange[1] &&
-        (!needle || String(merged.name || '').toLowerCase().replace(/[\s-]+/g, '').includes(needle))
-      ) {
-        extraLive.push(merged)
-      }
-    }
-  }
-
-  const combined = sortWithUnavailableLast(
-    [...baseList, ...extraLive].filter(p => {
-      if (conditionFilter === 'new') return !p.isSecondHand
-      if (conditionFilter === 'second-hand') return Boolean(p.isSecondHand)
-      return true
-    }),
-    getSortComparator(filters.sortBy)
-  )
-
   const mergedAll = getMergedCatalogList(baseProducts, liveMap, liveStatus)
-  const liveCategories = getLiveCategoryList(categories, mergedAll)
+  const liveMaxPrice = Math.max(
+    maxPrice,
+    ...mergedAll.map((p) => Number(p.effectivePrice ?? p.price ?? 0)).filter(Number.isFinite)
+  )
+  const needle = filters.query.toLowerCase().replace(/[\s-]+/g, '')
+
+  const filtered = mergedAll.filter(p => {
+    const pPrice = Number(p.effectivePrice ?? p.price ?? 0)
+    const inCategory =
+      filters.selectedCategory === 'all' || (p.categories || []).includes(filters.selectedCategory)
+    const inStock = !filters.stockOnly || p.isInStock
+    const inPrice =
+      filters.priceRange[1] >= maxPrice && filters.priceRange[0] === 0
+        ? true
+        : pPrice >= filters.priceRange[0] && pPrice <= filters.priceRange[1]
+    const inQuery =
+      !needle || String(p.name || '').toLowerCase().replace(/[\s-]+/g, '').includes(needle)
+    const inCondition =
+      conditionFilter === 'new'
+        ? !p.isSecondHand
+        : conditionFilter === 'second-hand'
+        ? Boolean(p.isSecondHand)
+        : true
+    return inCategory && inStock && inPrice && inQuery && inCondition
+  })
+
+  const combined = sortWithUnavailableLast(filtered, getSortComparator(filters.sortBy))
+  const liveCategories = getLiveCategoryList(categories, mergedAll).filter(c => c.count > 0)
 
   return {
-    ...filters, categories: liveCategories, maxPrice,
+    ...filters, categories: liveCategories, maxPrice: liveMaxPrice,
     conditionFilter,
     onConditionChange: value => update({ condition: value === 'all' ? null : value }),
     products: combined,

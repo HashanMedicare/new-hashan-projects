@@ -23,6 +23,7 @@ export const siteInfo = {
   email: 'hashanprojects@gmail.com',
   phoneDisplay: '+91 99 4243 1062',
   phoneHref: 'tel:+919942431062',
+  whatsappNumber: '919942431062',
   address: 'Lions Complex, Sankarankoil Road, Rajapalayam - 626 117',
   mapSearchUrl:
     'https://www.google.com/maps/search/?api=1&query=Lions+Complex,+Sankarankoil+road,+Rajapalayam+626117',
@@ -145,21 +146,21 @@ export const verifiedBlogPosts = [
 export const verifiedPortfolioItems = [
   {
     number: '01',
-    title: 'Home Office Essentials',
+    title: 'Sensor & IoT Prototyping Builds',
     description:
-      'Discover the essential gadgets and accessories for a productive home office setup. From ergonomic keyboards to wireless mice, we have everything you need to create a comfortable and efficient workspace.',
+      'Complete sensor arrays combining ESP32, Arduino Nano, ultrasonic, turbidity, temperature, and gas sensors for college engineering and IoT automation projects.',
   },
   {
     number: '02',
-    title: 'Entertainment Gadgets',
+    title: 'Robotics & Motor Control Kits',
     description:
-      'Immerse yourself in the world of entertainment with our cutting-edge gadgets. From high-quality headphones to portable speakers, we have the perfect devices to enhance your audio and visual experience.',
+      'Line-following, obstacle-avoidance, and autonomous rover kits built with BO motors, L298N drivers, servo actuators, and Li-Ion 18650 power packs.',
   },
   {
     number: '03',
-    title: 'Smart Home Electronics',
+    title: 'Embedded Display & Power Systems',
     description:
-      'Explore the latest in smart home electronics with our range of innovative products. From smart thermostats to security cameras, we have everything you need to make your home smarter and more efficient.',
+      'Reliable 16x2 LCD, OLED, relay modules, buck converters, and BMS battery protection assemblies tested for student labs and rapid hardware prototyping.',
   },
 ];
 
