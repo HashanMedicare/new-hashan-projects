@@ -25,6 +25,12 @@ import { mergeLiveProduct } from '../services/liveCatalog';
 import { categories, products } from '../data/products';
 import { siteInfo } from '../data/siteInfo';
 import { apiUrl } from '../lib/apiBase';
+import {
+  adminFetch,
+  clearAdminSession,
+  getAdminSession,
+  setAdminSession,
+} from '../lib/adminAuth';
 
 function slugify(value) {
   return String(value || '')
@@ -43,10 +49,14 @@ function splitLines(value) {
 
 export default function AdminPage() {
   const [mongoHealth, setMongoHealth] = useState({ checking: true, mongoConnected: false });
-  const [demoMode, setDemoMode] = useState(false);
+  const [adminSession, setAdminSessionState] = useState(() => getAdminSession());
+  const [loginUsername, setLoginUsername] = useState('admin');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [loginError, setLoginError] = useState('');
 
   const [activeTab, setActiveTab] = useState('overview');
-  const [adminRole, setAdminRole] = useState('Super Admin');
+  const adminRole = adminSession?.user?.role || 'Super Admin';
   const [bulkEnquiries, setBulkEnquiries] = useState([]);
   const [customComponents, setCustomComponents] = useState([]);
   const [liveProductsMap, setLiveProductsMap] = useState(() => new Map());
@@ -108,11 +118,12 @@ export default function AdminPage() {
 
   async function refreshMongoData() {
     try {
+      const hasToken = Boolean(getAdminSession()?.token);
       const [hRes, pRes, prRes, eRes] = await Promise.all([
         fetch(apiUrl('/api/health')),
         fetch(apiUrl('/api/products')),
         fetch(apiUrl('/api/projects')),
-        fetch(apiUrl('/api/bulk-enquiries')),
+        hasToken ? adminFetch('/api/bulk-enquiries') : Promise.resolve(null),
       ]);
       const h = hRes.ok ? await hRes.json() : null;
       if (h && typeof h.mongoConnected === 'boolean') {
@@ -135,9 +146,11 @@ export default function AdminPage() {
         const prd = await prRes.json();
         if (Array.isArray(prd.projects)) setCustomProjects(prd.projects);
       }
-      if (eRes.ok) {
+      if (eRes && eRes.ok) {
         const ed = await eRes.json();
         if (Array.isArray(ed.enquiries)) setBulkEnquiries(ed.enquiries);
+      } else if (eRes && eRes.status === 401) {
+        setAdminSessionState(null);
       }
     } catch {
       setMongoHealth({ checking: false, mongoConnected: false });
@@ -145,11 +158,60 @@ export default function AdminPage() {
   }
 
   useEffect(() => {
+    const existing = getAdminSession();
+    if (existing?.token) {
+      adminFetch('/api/admin/me')
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data?.ok && data.user) {
+            setAdminSession(existing.token, data.user);
+            setAdminSessionState({ token: existing.token, user: data.user });
+          } else {
+            clearAdminSession();
+            setAdminSessionState(null);
+          }
+        })
+        .catch(() => {});
+    }
     refreshMongoData();
   }, []);
 
+  async function handleAdminLogin(e) {
+    e.preventDefault();
+    setLoginBusy(true);
+    setLoginError('');
+    try {
+      const res = await fetch(apiUrl('/api/admin/login'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: loginUsername.trim() || 'admin',
+          password: loginPassword,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.token) {
+        throw new Error(data.error || 'Invalid admin credentials.');
+      }
+      setAdminSession(data.token, data.user);
+      setAdminSessionState({ token: data.token, user: data.user });
+      setLoginPassword('');
+      await refreshMongoData();
+    } catch (err) {
+      setLoginError(err.message || 'Sign-in failed.');
+    } finally {
+      setLoginBusy(false);
+    }
+  }
+
+  function handleAdminLogout() {
+    clearAdminSession();
+    setAdminSessionState(null);
+    setBulkEnquiries([]);
+  }
+
   const isLiveMongo = Boolean(mongoHealth?.mongoConnected);
-  const dashboardOpen = isLiveMongo || demoMode;
+  const dashboardOpen = Boolean(adminSession?.token);
 
   async function handleAddComponent(e) {
     e.preventDefault();
@@ -193,7 +255,7 @@ export default function AdminPage() {
         setStatusMsg(`Added "${name}" to local preview (MongoDB API not connected on this host).`);
         return;
       }
-      const res = await fetch(apiUrl('/api/products'), {
+      const res = await adminFetch('/api/products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -262,7 +324,7 @@ export default function AdminPage() {
         setStatusMsg(`Added "${title}" to local preview (MongoDB API not connected on this host).`);
         return;
       }
-      const res = await fetch(apiUrl('/api/projects'), {
+      const res = await adminFetch('/api/projects', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -296,7 +358,7 @@ export default function AdminPage() {
       return;
     }
     try {
-      const res = await fetch(apiUrl(`/api/products/${encodeURIComponent(slug)}/image`), {
+      const res = await adminFetch(`/api/products/${encodeURIComponent(slug)}/image`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ image }),
@@ -320,7 +382,7 @@ export default function AdminPage() {
       return;
     }
     try {
-      const res = await fetch(apiUrl(`/api/${type}/${encodeURIComponent(slug)}`), {
+      const res = await adminFetch(`/api/${type}/${encodeURIComponent(slug)}`, {
         method: 'DELETE',
       });
       if (!res.ok) throw new Error('Delete failed.');
@@ -359,15 +421,20 @@ export default function AdminPage() {
                   ? `MongoDB Connected (${mongoHealth.dbName})`
                   : 'Static Preview (MongoDB API offline)'}
             </span>
-            {demoMode && !isLiveMongo && (
-              <button
-                type="button"
-                onClick={() => setDemoMode(false)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-50"
-              >
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                Exit preview
-              </button>
+            {adminSession?.user && (
+              <div className="flex items-center gap-2">
+                <span className="rounded-full bg-navy-900 px-3 py-1 text-xs font-semibold text-white">
+                  {adminSession.user.username} &middot; {adminSession.user.role}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleAdminLogout}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-50"
+                >
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  Sign Out
+                </button>
+              </div>
             )}
           </div>
         </div>
@@ -392,21 +459,57 @@ export default function AdminPage() {
           </div>
         )}
 
-        {!dashboardOpen && !mongoHealth.checking ? (
-          <div className="mt-8 max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
-            <h2 className="font-display text-lg font-bold text-navy-900">Admin Preview</h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Open the Admin Dashboard in local preview mode to test adding components, projects,
-              and inspecting the 95-item catalog.
+        {!dashboardOpen ? (
+          <form
+            onSubmit={handleAdminLogin}
+            className="mt-8 max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8"
+          >
+            <h2 className="font-display text-lg font-bold text-navy-900">Admin Sign In</h2>
+            <p className="text-sm text-slate-600">
+              Sign in with your administrator credentials to manage products, inventory sync,
+              enquiries, and pricing.
             </p>
+            <div>
+              <label htmlFor="admin-username" className="block text-xs font-semibold text-slate-700">
+                Username
+              </label>
+              <input
+                id="admin-username"
+                type="text"
+                required
+                autoComplete="username"
+                value={loginUsername}
+                onChange={(e) => setLoginUsername(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-navy-900 focus:border-electric-600 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="admin-password" className="block text-xs font-semibold text-slate-700">
+                Password
+              </label>
+              <input
+                id="admin-password"
+                type="password"
+                required
+                autoComplete="current-password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-navy-900 focus:border-electric-600 focus:outline-none"
+              />
+            </div>
+            {loginError && (
+              <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                {loginError}
+              </p>
+            )}
             <button
-              type="button"
-              onClick={() => setDemoMode(true)}
-              className="mt-5 w-full rounded-xl bg-electric-600 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-electric-700"
+              type="submit"
+              disabled={loginBusy}
+              className="w-full rounded-xl bg-electric-600 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-electric-700 disabled:opacity-50"
             >
-              Open Admin Dashboard (Preview)
+              {loginBusy ? 'Signing in…' : 'Sign In to Admin Dashboard'}
             </button>
-          </div>
+          </form>
         ) : (
           <div className="mt-8 space-y-6">
             {/* KPI Summary Cards */}
@@ -488,24 +591,12 @@ export default function AdminPage() {
                   );
                 })}
               </div>
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
-                Role View:
-                <select
-                  value={adminRole}
-                  onChange={(e) => setAdminRole(e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-navy-900"
-                >
-                  {[
-                    'Super Admin',
-                    'Inventory Manager',
-                    'Order Manager',
-                    'Content Manager',
-                    'Enquiry Manager',
-                  ].map((r) => (
-                    <option key={r}>{r}</option>
-                  ))}
-                </select>
-              </label>
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                Verified Role:
+                <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-navy-900">
+                  {adminRole}
+                </span>
+              </div>
             </div>
 
             {statusMsg && (

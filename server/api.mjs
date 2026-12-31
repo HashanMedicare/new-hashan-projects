@@ -43,6 +43,18 @@ import {
   serializeOrderReceipt,
   verifyReceiptToken,
 } from './orderReceipts.mjs';
+import {
+  applySecurityHeaders,
+  checkRateLimit,
+  createAdminSessionToken,
+  getClientIp,
+  hashPassword,
+  isSafeImageUrl,
+  recordAuditLog,
+  requireAdmin,
+  timingSafeEqualText,
+  verifyPassword,
+} from './security.mjs';
 
 const VALID_STATUSES = ['New', 'Reviewing', 'Quoted', 'Accepted', 'Rejected', 'Completed'];
 
@@ -175,11 +187,149 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath.startsWith('/api/')) {
+      applySecurityHeaders(res);
       applyCors(req, res, env);
       if (req.method === 'OPTIONS') {
         res.statusCode = 204;
         res.end();
         return;
+      }
+    }
+
+    // Admin Authentication, Session & Audit Log Routes
+    if (urlPath === '/api/admin/login' && req.method === 'POST') {
+      const ip = getClientIp(req);
+      const limit = checkRateLimit('admin-login', ip, 10, 15 * 60 * 1000);
+      if (!limit.allowed) {
+        res.setHeader('Retry-After', String(limit.retryAfterSec || 60));
+        return sendJson(res, 429, { error: 'Too many login attempts. Please try again later.' });
+      }
+      try {
+        const body = await readJsonBody(req);
+        const username = String(body.username || 'admin').trim().toLowerCase();
+        const password = String(body.password || '');
+        if (!password) {
+          return sendJson(res, 400, { error: 'Username and password are required.' });
+        }
+
+        const db = await getDb(env);
+        let authenticatedUser = null;
+
+        if (db) {
+          const userDoc = await db.collection('admin_users').findOne({ username });
+          if (userDoc && userDoc.active !== false && verifyPassword(password, userDoc.passwordHash)) {
+            authenticatedUser = { username: userDoc.username, role: userDoc.role || 'Super Admin' };
+          }
+        }
+
+        if (!authenticatedUser) {
+          const envPass = String(env.ADMIN_PASSWORD || env.ADMIN_PASSCODE || '').trim();
+          const envUser = String(env.ADMIN_USERNAME || 'admin').trim().toLowerCase();
+          if (envPass && username === envUser && timingSafeEqualText(password, envPass)) {
+            authenticatedUser = { username: envUser, role: 'Super Admin' };
+          } else if (!envPass && !db) {
+            return sendJson(res, 503, { error: 'Admin authentication is not configured.' });
+          }
+        }
+
+        if (!authenticatedUser) {
+          await recordAuditLog(db, {
+            type: 'admin_login_failed',
+            actor: username,
+            ip,
+            target: '/api/admin/login',
+            outcome: 'denied',
+          });
+          return sendJson(res, 401, { error: 'Invalid admin username or password.' });
+        }
+
+        const token = createAdminSessionToken(authenticatedUser, env);
+        await recordAuditLog(db, {
+          type: 'admin_login_success',
+          actor: authenticatedUser.username,
+          role: authenticatedUser.role,
+          ip,
+          target: '/api/admin/login',
+          outcome: 'ok',
+        });
+        return sendJson(res, 200, { ok: true, token, user: authenticatedUser });
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: 'Authentication failed.' });
+      }
+    }
+
+    if (urlPath === '/api/admin/me' && req.method === 'GET') {
+      const session = requireAdmin(req, res, env);
+      if (!session) return;
+      return sendJson(res, 200, { ok: true, user: session });
+    }
+
+    if (urlPath === '/api/admin/change-password' && req.method === 'POST') {
+      const session = requireAdmin(req, res, env);
+      if (!session) return;
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        const body = await readJsonBody(req);
+        const currentPassword = String(body.currentPassword || '');
+        const newPassword = String(body.newPassword || '');
+        if (!currentPassword || newPassword.length < 8) {
+          return sendJson(res, 400, { error: 'Current password and a new password (min 8 chars) are required.' });
+        }
+        const userDoc = await db.collection('admin_users').findOne({ username: session.username });
+        const envPass = String(env.ADMIN_PASSWORD || env.ADMIN_PASSCODE || '').trim();
+        const currentValid = userDoc
+          ? verifyPassword(currentPassword, userDoc.passwordHash)
+          : Boolean(envPass && timingSafeEqualText(currentPassword, envPass));
+        if (!currentValid) {
+          return sendJson(res, 403, { error: 'Current password is incorrect.' });
+        }
+        const passwordHash = hashPassword(newPassword);
+        await db.collection('admin_users').updateOne(
+          { username: session.username },
+          {
+            $set: {
+              username: session.username,
+              role: session.role,
+              passwordHash,
+              active: true,
+              updatedAt: new Date(),
+            },
+          },
+          { upsert: true }
+        );
+        await recordAuditLog(db, {
+          type: 'admin_password_changed',
+          actor: session.username,
+          role: session.role,
+          ip: getClientIp(req),
+          target: session.username,
+          outcome: 'ok',
+        });
+        return sendJson(res, 200, { ok: true });
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: err.message || 'Password update failed.' });
+      }
+    }
+
+    if (urlPath === '/api/admin/audit-logs' && req.method === 'GET') {
+      const session = requireAdmin(req, res, env, 'admin:users');
+      if (!session) return;
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 200, { configured: false, logs: [] });
+        const logs = await db
+          .collection('audit_logs')
+          .find({})
+          .sort({ createdAt: -1 })
+          .limit(50)
+          .toArray();
+        return sendJson(res, 200, {
+          configured: true,
+          logs: logs.map((l) => ({ ...l, _id: String(l._id) })),
+        });
+      } catch {
+        return sendJson(res, 500, { error: 'Failed to load audit logs.' });
       }
     }
 
@@ -244,12 +394,18 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath === '/api/products' && req.method === 'POST') {
+      const session = requireAdmin(req, res, env, 'products:write');
+      if (!session) return;
       try {
         const body = await readJsonBody(req);
         const name = typeof body.name === 'string' ? body.name.trim() : '';
         const slug = typeof body.slug === 'string' ? body.slug.trim() : '';
         if (!name || !slug || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
           return sendJson(res, 400, { error: 'Valid component name and slug are required.' });
+        }
+        const cleanImage = typeof body.image === 'string' && body.image.trim() ? body.image.trim() : null;
+        if (cleanImage && !isSafeImageUrl(cleanImage)) {
+          return sendJson(res, 400, { error: 'Image URL must use https://, http://, or a relative / path.' });
         }
         const db = await getDb(env);
         if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
@@ -263,13 +419,20 @@ export function createApiMiddleware(env = process.env) {
           isInStock: Boolean(body.isInStock),
           inventoryStatus: body.isInStock ? 'in_stock' : 'out_of_stock',
           categories: Array.isArray(body.categories) ? body.categories.filter((c) => typeof c === 'string') : [],
-          image: typeof body.image === 'string' && body.image.trim() ? body.image.trim() : null,
+          image: cleanImage,
           description: typeof body.description === 'string' && body.description.trim() ? body.description.trim() : null,
           specs: null,
           source: 'admin',
           createdAt: new Date(),
         };
         await db.collection('products').updateOne({ slug }, { $set: doc }, { upsert: true });
+        await recordAuditLog(db, {
+          type: 'product_upserted',
+          actor: session.username,
+          role: session.role,
+          ip: getClientIp(req),
+          target: slug,
+        });
         return sendJson(res, 201, { ok: true, product: doc });
       } catch (err) {
         return sendJson(res, err.status || 500, { error: 'Failed to save component.' });
@@ -277,6 +440,8 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath.startsWith('/api/products/') && urlPath.endsWith('/image') && req.method === 'PATCH') {
+      const session = requireAdmin(req, res, env, 'products:write');
+      if (!session) return;
       try {
         const slug = decodeURIComponent(
           urlPath.slice('/api/products/'.length, -'/image'.length)
@@ -285,7 +450,9 @@ export function createApiMiddleware(env = process.env) {
         if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
         const body = await readJsonBody(req);
         const image = typeof body.image === 'string' && body.image.trim() ? body.image.trim() : null;
-        if (!image) return sendJson(res, 400, { error: 'Valid image URL is required.' });
+        if (!image || !isSafeImageUrl(image)) {
+          return sendJson(res, 400, { error: 'Valid https://, http://, or relative / image URL is required.' });
+        }
         const resUpdate = await db.collection('products').updateOne(
           { slug },
           { $set: { image, images: [image], updatedAt: new Date() } }
@@ -298,11 +465,20 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath.startsWith('/api/products/') && req.method === 'DELETE') {
+      const session = requireAdmin(req, res, env, 'products:write');
+      if (!session) return;
       try {
         const slug = decodeURIComponent(urlPath.slice('/api/products/'.length));
         const db = await getDb(env);
         if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
         await db.collection('products').deleteOne({ slug });
+        await recordAuditLog(db, {
+          type: 'product_deleted',
+          actor: session.username,
+          role: session.role,
+          ip: getClientIp(req),
+          target: slug,
+        });
         return sendJson(res, 200, { ok: true });
       } catch {
         return sendJson(res, 500, { error: 'Failed to delete component.' });
@@ -330,6 +506,8 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath === '/api/projects' && req.method === 'POST') {
+      const session = requireAdmin(req, res, env, 'content:manage');
+      if (!session) return;
       try {
         const body = await readJsonBody(req);
         const title = typeof body.title === 'string' ? body.title.trim() : '';
@@ -365,6 +543,8 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath.startsWith('/api/projects/') && req.method === 'DELETE') {
+      const session = requireAdmin(req, res, env, 'content:manage');
+      if (!session) return;
       try {
         const slug = decodeURIComponent(urlPath.slice('/api/projects/'.length));
         const db = await getDb(env);
@@ -378,6 +558,12 @@ export function createApiMiddleware(env = process.env) {
 
     // MongoDB Bulk Enquiries
     if (urlPath === '/api/bulk-enquiries' && req.method === 'POST') {
+      const ip = getClientIp(req);
+      const limit = checkRateLimit('bulk-enquiry', ip, 15, 15 * 60 * 1000);
+      if (!limit.allowed) {
+        res.setHeader('Retry-After', String(limit.retryAfterSec || 60));
+        return sendJson(res, 429, { error: 'Too many bulk enquiry submissions. Please try again later.' });
+      }
       try {
         const body = await readJsonBody(req);
         const customerName = typeof body.customerName === 'string' ? body.customerName.trim() : '';
@@ -435,6 +621,8 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath === '/api/bulk-enquiries' && req.method === 'GET') {
+      const session = requireAdmin(req, res, env, 'enquiries:manage');
+      if (!session) return;
       try {
         const db = await getDb(env);
         if (!db) return sendJson(res, 200, { configured: false, enquiries: [] });
@@ -454,6 +642,8 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath.startsWith('/api/bulk-enquiries/') && req.method === 'PATCH') {
+      const session = requireAdmin(req, res, env, 'enquiries:manage');
+      if (!session) return;
       try {
         const id = urlPath.slice('/api/bulk-enquiries/'.length);
         if (!ObjectId.isValid(id)) return sendJson(res, 400, { error: 'Invalid enquiry ID.' });
@@ -478,6 +668,8 @@ export function createApiMiddleware(env = process.env) {
 
     // Central Inventory Integration Endpoints
     if (urlPath === '/api/inventory/status' && req.method === 'GET') {
+      const session = requireAdmin(req, res, env, 'inventory:manage');
+      if (!session) return;
       try {
         const db = await getDb(env);
         const configured = isInventoryConfigured(env);
@@ -549,6 +741,8 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath === '/api/inventory/sync' && req.method === 'POST') {
+      const session = requireAdmin(req, res, env, 'inventory:manage');
+      if (!session) return;
       try {
         const db = await getDb(env);
         if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
@@ -563,6 +757,8 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath === '/api/inventory/retry' && req.method === 'POST') {
+      const session = requireAdmin(req, res, env, 'inventory:manage');
+      if (!session) return;
       try {
         const db = await getDb(env);
         if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
@@ -574,6 +770,8 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath === '/api/inventory/reconcile' && req.method === 'POST') {
+      const session = requireAdmin(req, res, env, 'inventory:manage');
+      if (!session) return;
       try {
         const db = await getDb(env);
         if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
@@ -588,6 +786,8 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath === '/api/inventory/settings' && req.method === 'POST') {
+      const session = requireAdmin(req, res, env, 'inventory:manage');
+      if (!session) return;
       try {
         const db = await getDb(env);
         if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
@@ -610,6 +810,8 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath.startsWith('/api/inventory/products/') && urlPath.endsWith('/approve') && req.method === 'POST') {
+      const session = requireAdmin(req, res, env, 'inventory:manage');
+      if (!session) return;
       try {
         const slug = decodeURIComponent(
           urlPath.slice('/api/inventory/products/'.length, -'/approve'.length)
@@ -740,6 +942,12 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath === '/api/orders' && req.method === 'POST') {
+      const ip = getClientIp(req);
+      const limit = checkRateLimit('orders-create', ip, 20, 15 * 60 * 1000);
+      if (!limit.allowed) {
+        res.setHeader('Retry-After', String(limit.retryAfterSec || 60));
+        return sendJson(res, 429, { error: 'Too many order requests. Please wait a few minutes.' });
+      }
       try {
         const db = await getDb(env);
         if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
@@ -765,6 +973,12 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath === '/api/payments/payu/initiate' && req.method === 'POST') {
+      const ip = getClientIp(req);
+      const limit = checkRateLimit('payu-initiate', ip, 20, 15 * 60 * 1000);
+      if (!limit.allowed) {
+        res.setHeader('Retry-After', String(limit.retryAfterSec || 60));
+        return sendJson(res, 429, { error: 'Too many payment initiation attempts. Please wait a few minutes.' });
+      }
       try {
         if (!isPayuConfigured(env)) {
           return sendJson(res, 503, {
@@ -934,6 +1148,8 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath === '/api/project-categories' && req.method === 'POST') {
+      const session = requireAdmin(req, res, env, 'content:manage');
+      if (!session) return;
       try {
         const db = await getDb(env);
         if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
@@ -960,6 +1176,8 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath.startsWith('/api/project-categories/') && urlPath.endsWith('/assign') && req.method === 'POST') {
+      const session = requireAdmin(req, res, env, 'content:manage');
+      if (!session) return;
       try {
         const slug = decodeURIComponent(
           urlPath.slice('/api/project-categories/'.length, -'/assign'.length)
@@ -980,6 +1198,8 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath.startsWith('/api/project-categories/') && req.method === 'DELETE') {
+      const session = requireAdmin(req, res, env, 'content:manage');
+      if (!session) return;
       try {
         const slug = decodeURIComponent(urlPath.slice('/api/project-categories/'.length));
         const db = await getDb(env);
@@ -1022,6 +1242,8 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath === '/api/second-hand' && req.method === 'POST') {
+      const session = requireAdmin(req, res, env, 'products:write');
+      if (!session) return;
       try {
         const db = await getDb(env);
         if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
@@ -1034,6 +1256,8 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath.startsWith('/api/second-hand/') && req.method === 'DELETE') {
+      const session = requireAdmin(req, res, env, 'products:write');
+      if (!session) return;
       try {
         const slug = decodeURIComponent(urlPath.slice('/api/second-hand/'.length));
         const db = await getDb(env);
@@ -1076,6 +1300,8 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath === '/api/sales/year-end' && req.method === 'POST') {
+      const session = requireAdmin(req, res, env, 'sales:manage');
+      if (!session) return;
       try {
         const db = await getDb(env);
         if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
@@ -1089,6 +1315,12 @@ export function createApiMiddleware(env = process.env) {
 
     // Guest Out-of-Stock Component Requests
     if (urlPath === '/api/component-requests' && req.method === 'POST') {
+      const ip = getClientIp(req);
+      const limit = checkRateLimit('component-requests', ip, 15, 15 * 60 * 1000);
+      if (!limit.allowed) {
+        res.setHeader('Retry-After', String(limit.retryAfterSec || 60));
+        return sendJson(res, 429, { error: 'Too many requests. Please try again later.' });
+      }
       try {
         const db = await getDb(env);
         if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
@@ -1108,10 +1340,8 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath === '/api/component-requests' && req.method === 'GET') {
-      const adminHeader = String(req.headers['x-admin-role'] || '').trim();
-      if (!adminHeader) {
-        return sendJson(res, 403, { error: 'Admin authorization is required.' });
-      }
+      const session = requireAdmin(req, res, env, 'enquiries:manage');
+      if (!session) return;
       try {
         const db = await getDb(env);
         if (!db) return sendJson(res, 200, { configured: false, requests: [] });
@@ -1129,10 +1359,8 @@ export function createApiMiddleware(env = process.env) {
     }
 
     if (urlPath.startsWith('/api/component-requests/') && req.method === 'PATCH') {
-      const adminHeader = String(req.headers['x-admin-role'] || '').trim();
-      if (!adminHeader) {
-        return sendJson(res, 403, { error: 'Admin authorization is required.' });
-      }
+      const session = requireAdmin(req, res, env, 'enquiries:manage');
+      if (!session) return;
       try {
         const id = decodeURIComponent(urlPath.slice('/api/component-requests/'.length));
         const db = await getDb(env);

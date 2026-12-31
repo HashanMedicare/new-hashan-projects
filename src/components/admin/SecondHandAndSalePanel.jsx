@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, Recycle, Tag, Trash2 } from 'lucide-react';
 import { apiUrl } from '../../lib/apiBase';
+import { adminFetch } from '../../lib/adminAuth';
 import { categories as baseCategories, products as baseProducts } from '../../data/products';
 
 const CONDITIONS = ['Used – Like New', 'Used – Good', 'Used – Fair'];
@@ -86,7 +87,7 @@ export default function SecondHandAndSalePanel({ isLiveMongo }) {
     setError('');
     setFeedback('');
     try {
-      const res = await fetch(apiUrl('/api/second-hand'), {
+      const res = await adminFetch('/api/second-hand', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -132,7 +133,7 @@ export default function SecondHandAndSalePanel({ isLiveMongo }) {
     setBusy(true);
     setError('');
     try {
-      await fetch(apiUrl(`/api/second-hand/${encodeURIComponent(slug)}`), { method: 'DELETE' });
+      await adminFetch(`/api/second-hand/${encodeURIComponent(slug)}`, { method: 'DELETE' });
       setFeedback(`Deleted second-hand listing "${slug}".`);
       await loadData();
     } catch {
@@ -152,7 +153,7 @@ export default function SecondHandAndSalePanel({ isLiveMongo }) {
     setError('');
     setFeedback('');
     try {
-      const res = await fetch(apiUrl('/api/sales/year-end'), {
+      const res = await adminFetch('/api/sales/year-end', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

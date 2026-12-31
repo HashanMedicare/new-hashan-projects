@@ -10,7 +10,7 @@ import {
   Settings,
   SlidersHorizontal,
 } from 'lucide-react';
-import { apiUrl } from '../../lib/apiBase';
+import { adminFetch } from '../../lib/adminAuth';
 
 export default function InventoryIntegrationPanel({ isLiveMongo }) {
   const [status, setStatus] = useState(null);
@@ -30,7 +30,7 @@ export default function InventoryIntegrationPanel({ isLiveMongo }) {
   const loadStatus = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(apiUrl('/api/inventory/status'));
+      const res = await adminFetch('/api/inventory/status');
       const data = await res.json();
       setStatus(data);
       if (data.settings) {
@@ -57,7 +57,7 @@ export default function InventoryIntegrationPanel({ isLiveMongo }) {
     setFeedback('');
     setError('');
     try {
-      const res = await fetch(apiUrl(endpoint), {
+      const res = await adminFetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: body ? JSON.stringify(body) : undefined,

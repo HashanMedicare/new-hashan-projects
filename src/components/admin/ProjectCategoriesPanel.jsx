@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Eye, EyeOff, FolderKanban, Plus, Search, Trash2 } from 'lucide-react';
 import { apiUrl } from '../../lib/apiBase';
+import { adminFetch } from '../../lib/adminAuth';
 import { products as baseProducts } from '../../data/products';
 import { getStockBadgeInfo, mergeLiveProduct, useLiveCatalogState } from '../../services/liveCatalog';
 
@@ -112,7 +113,7 @@ export default function ProjectCategoriesPanel({ isLiveMongo }) {
         .filter(Boolean)
         .map((subName, idx) => ({ name: subName, slug: toSlug(subName), sortOrder: idx }));
 
-      const res = await fetch(apiUrl('/api/project-categories'), {
+      const res = await adminFetch('/api/project-categories', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -141,7 +142,7 @@ export default function ProjectCategoriesPanel({ isLiveMongo }) {
     setBusy(true);
     setError('');
     try {
-      const res = await fetch(apiUrl('/api/project-categories'), {
+      const res = await adminFetch('/api/project-categories', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...cat, visible: !(cat.visible !== false) }),
@@ -159,7 +160,7 @@ export default function ProjectCategoriesPanel({ isLiveMongo }) {
     setBusy(true);
     setError('');
     try {
-      const res = await fetch(apiUrl(`/api/project-categories/${encodeURIComponent(slug)}`), {
+      const res = await adminFetch(`/api/project-categories/${encodeURIComponent(slug)}`, {
         method: 'DELETE',
       });
       if (!res.ok) throw new Error('Failed to delete category.');
@@ -181,8 +182,8 @@ export default function ProjectCategoriesPanel({ isLiveMongo }) {
     setError('');
     setFeedback('');
     try {
-      const res = await fetch(
-        apiUrl(`/api/project-categories/${encodeURIComponent(categorySlug)}/assign`),
+      const res = await adminFetch(
+        `/api/project-categories/${encodeURIComponent(categorySlug)}/assign`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

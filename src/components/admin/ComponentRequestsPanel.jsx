@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BellRing, ExternalLink, Search } from 'lucide-react';
-import { apiUrl } from '../../lib/apiBase';
+import { adminFetch } from '../../lib/adminAuth';
 
 const STATUSES = ['New', 'Contacted', 'Restocked', 'Closed'];
 
@@ -24,9 +24,7 @@ export default function ComponentRequestsPanel({ adminRole = 'Super Admin' }) {
       if (fromDate) qs.set('from', fromDate);
       if (toDate) qs.set('to', toDate);
 
-      const res = await fetch(apiUrl(`/api/component-requests?${qs.toString()}`), {
-        headers: { 'x-admin-role': adminRole },
-      });
+      const res = await adminFetch(`/api/component-requests?${qs.toString()}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to load requests.');
       setRequests(Array.isArray(data.requests) ? data.requests : []);
@@ -46,11 +44,10 @@ export default function ComponentRequestsPanel({ adminRole = 'Super Admin' }) {
     setFeedback('');
     setError('');
     try {
-      const res = await fetch(apiUrl(`/api/component-requests/${encodeURIComponent(id)}`), {
+      const res = await adminFetch(`/api/component-requests/${encodeURIComponent(id)}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          'x-admin-role': adminRole,
         },
         body: JSON.stringify({ status: nextStatus }),
       });
