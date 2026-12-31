@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * Interactive electronics/PCB-style cursor background effect.
- * Illuminates nearby circuit pads and draws orthogonal/45-degree PCB traces
- * around the cursor as it moves across the page.
+ * Refined, crisp electronics/PCB-style cursor background effect.
+ * Uses a clean orthogonal grid, a compact spotlight, and a well-defined
+ * pointer ring that responds cleanly without visual clutter.
  * Automatically disabled on touch devices and when prefers-reduced-motion is enabled.
  */
 export default function CursorGlow() {
@@ -26,7 +26,7 @@ export default function CursorGlow() {
     let height = window.innerHeight;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    const spacing = 46;
+    const spacing = 56;
     let nodes = [];
 
     const buildNodes = () => {
@@ -42,10 +42,7 @@ export default function CursorGlow() {
       nodes = [];
       for (let x = spacing * 0.5; x < width; x += spacing) {
         for (let y = spacing * 0.5; y < height; y += spacing) {
-          // Deterministic slight offset so the grid looks like real PCB vias
-          const jitterX = ((Math.sin(x * 0.13 + y * 0.07) + 1) * 0.5 - 0.5) * 10;
-          const jitterY = ((Math.cos(y * 0.11 - x * 0.05) + 1) * 0.5 - 0.5) * 10;
-          nodes.push({ x: x + jitterX, y: y + jitterY });
+          nodes.push({ x, y });
         }
       }
     };
@@ -58,13 +55,12 @@ export default function CursorGlow() {
     let currentY = targetY;
     let rafId = 0;
     let active = false;
+    let hoveringInteractive = false;
 
     const drawPcbTrace = (x1, y1, x2, y2) => {
       const dx = x2 - x1;
       const dy = y2 - y1;
-      const absDx = Math.abs(dx);
-      const absDy = Math.abs(dy);
-      const step = Math.min(absDx, absDy);
+      const step = Math.min(Math.abs(dx), Math.abs(dy));
       const midX = x1 + Math.sign(dx) * step;
       const midY = y1 + Math.sign(dy) * step;
       ctx.beginPath();
@@ -75,8 +71,8 @@ export default function CursorGlow() {
     };
 
     const render = () => {
-      currentX += (targetX - currentX) * 0.16;
-      currentY += (targetY - currentY) * 0.16;
+      currentX += (targetX - currentX) * 0.38;
+      currentY += (targetY - currentY) * 0.38;
 
       el.style.setProperty('--cx', `${currentX.toFixed(1)}px`);
       el.style.setProperty('--cy', `${currentY.toFixed(1)}px`);
@@ -84,50 +80,60 @@ export default function CursorGlow() {
       ctx.clearRect(0, 0, width, height);
 
       if (active) {
-        const radius = 175;
+        const radius = 120;
         const nearby = [];
 
         for (let i = 0; i < nodes.length; i += 1) {
           const n = nodes[i];
-          const dx = n.x - currentX;
-          const dy = n.y - currentY;
-          const dist = Math.hypot(dx, dy);
+          const dist = Math.hypot(n.x - currentX, n.y - currentY);
           if (dist < radius) {
             nearby.push({ n, dist, strength: 1 - dist / radius });
           }
         }
 
-        // Draw PCB traces from cursor to nearest nodes
-        for (let i = 0; i < nearby.length; i += 1) {
-          const { n, strength } = nearby[i];
-          if (strength > 0.22) {
+        nearby.sort((a, b) => a.dist - b.dist);
+        const closest = nearby.slice(0, 4);
+
+        for (let i = 0; i < closest.length; i += 1) {
+          const { n, strength } = closest[i];
+          if (strength > 0.25) {
             ctx.strokeStyle =
-              i % 3 === 0
-                ? `rgba(13, 148, 136, ${(strength * 0.34).toFixed(3)})`
-                : `rgba(29, 99, 237, ${(strength * 0.32).toFixed(3)})`;
-            ctx.lineWidth = 1.25;
+              i % 2 === 0
+                ? `rgba(29, 99, 237, ${(strength * 0.22).toFixed(3)})`
+                : `rgba(13, 148, 136, ${(strength * 0.22).toFixed(3)})`;
+            ctx.lineWidth = 1;
             drawPcbTrace(currentX, currentY, n.x, n.y);
           }
 
-          // Draw solder pad / via ring
           ctx.fillStyle =
-            i % 3 === 0
-              ? `rgba(13, 148, 136, ${(strength * 0.55).toFixed(3)})`
-              : `rgba(29, 99, 237, ${(strength * 0.5).toFixed(3)})`;
+            i % 2 === 0
+              ? `rgba(29, 99, 237, ${(strength * 0.45).toFixed(3)})`
+              : `rgba(13, 148, 136, ${(strength * 0.45).toFixed(3)})`;
           ctx.beginPath();
-          ctx.arc(n.x, n.y, 1.6 + strength * 1.6, 0, Math.PI * 2);
+          ctx.arc(n.x, n.y, 1.4 + strength * 0.9, 0, Math.PI * 2);
           ctx.fill();
         }
 
-        // Subtle glowing cursor ring
-        ctx.strokeStyle = 'rgba(29, 99, 237, 0.28)';
+        // Crisp, well-defined pointer ring
+        const ringRadius = hoveringInteractive ? 13 : 9;
+        ctx.strokeStyle = hoveringInteractive
+          ? 'rgba(13, 148, 136, 0.72)'
+          : 'rgba(29, 99, 237, 0.55)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(currentX, currentY, 12, 0, Math.PI * 2);
+        ctx.arc(currentX, currentY, ringRadius, 0, Math.PI * 2);
         ctx.stroke();
+
+        // Subtle inner precision dot
+        ctx.fillStyle = hoveringInteractive
+          ? 'rgba(13, 148, 136, 0.85)'
+          : 'rgba(29, 99, 237, 0.7)';
+        ctx.beginPath();
+        ctx.arc(currentX, currentY, 1.6, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      if (active && (Math.abs(targetX - currentX) > 0.4 || Math.abs(targetY - currentY) > 0.4)) {
+      if (active && (Math.abs(targetX - currentX) > 0.25 || Math.abs(targetY - currentY) > 0.25)) {
         rafId = requestAnimationFrame(render);
       } else {
         rafId = 0;
@@ -137,6 +143,10 @@ export default function CursorGlow() {
     const onMove = (e) => {
       targetX = e.clientX;
       targetY = e.clientY;
+      const targetEl = e.target instanceof Element ? e.target : null;
+      hoveringInteractive = Boolean(
+        targetEl?.closest('a, button, input, select, textarea, [role="button"]')
+      );
       if (!active) {
         active = true;
         el.style.opacity = '1';
@@ -168,21 +178,21 @@ export default function CursorGlow() {
     <div
       ref={layerRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-30 opacity-0 transition-opacity duration-300"
+      className="pointer-events-none fixed inset-0 z-30 opacity-0 transition-opacity duration-200"
       style={{
         '--cx': '50vw',
         '--cy': '35vh',
       }}
     >
-      {/* Electric-blue & teal ambient cursor glow */}
+      {/* Compact, subtle electric-blue & teal spotlight */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(520px circle at var(--cx) var(--cy), rgba(29, 99, 237, 0.14), rgba(13, 148, 136, 0.07) 40%, transparent 72%)',
+            'radial-gradient(280px circle at var(--cx) var(--cy), rgba(29, 99, 237, 0.08), rgba(13, 148, 136, 0.035) 45%, transparent 72%)',
         }}
       />
-      {/* Interactive PCB trace & via canvas */}
+      {/* Crisp orthogonal PCB trace & precision ring canvas */}
       <canvas ref={canvasRef} className="absolute inset-0 block" />
     </div>
   );
