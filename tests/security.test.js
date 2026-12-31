@@ -125,3 +125,27 @@ test('vercel.json defines required security headers and CSP with PayU form-actio
   assert.match(csp, /form-action[^;]*https:\/\/test\.payu\.in/);
   assert.match(csp, /form-action[^;]*https:\/\/secure\.payu\.in/);
 });
+
+test('Only Super Admin (Owner) can access /api/admin/users; employees get 403', async () => {
+  const env = { ADMIN_TOKEN_SECRET: 'test-secret-123' };
+  const middleware = createApiMiddleware(env);
+
+  const unauthRes = mockRes();
+  await middleware({ method: 'GET', url: '/api/admin/users', headers: {} }, unauthRes);
+  assert.equal(unauthRes.statusCode, 401);
+
+  const empToken = createAdminSessionToken(
+    { username: 'emp1', role: 'Inventory Manager' },
+    env
+  );
+  const empRes = mockRes();
+  await middleware(
+    {
+      method: 'GET',
+      url: '/api/admin/users',
+      headers: { authorization: `Bearer ${empToken}` },
+    },
+    empRes
+  );
+  assert.equal(empRes.statusCode, 403);
+});

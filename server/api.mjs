@@ -44,6 +44,7 @@ import {
   verifyReceiptToken,
 } from './orderReceipts.mjs';
 import {
+  ADMIN_ROLES,
   applySecurityHeaders,
   checkRateLimit,
   createAdminSessionToken,
@@ -335,6 +336,127 @@ export function createApiMiddleware(env = process.env) {
         });
       } catch {
         return sendJson(res, 500, { error: 'Failed to load audit logs.' });
+      }
+    }
+
+    if (urlPath === '/api/admin/users' && req.method === 'GET') {
+      const session = requireAdmin(req, res, env, 'admin:users');
+      if (!session) return;
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 200, { configured: false, users: [] });
+        const users = await db
+          .collection('admin_users')
+          .find({}, { projection: { passwordHash: 0 } })
+          .sort({ createdAt: -1, username: 1 })
+          .limit(100)
+          .toArray();
+        return sendJson(res, 200, {
+          configured: true,
+          users: users.map((u) => ({
+            id: String(u._id),
+            username: u.username,
+            role: u.role || 'Enquiry Manager',
+            active: u.active !== false,
+            createdAt: u.createdAt || null,
+            updatedAt: u.updatedAt || null,
+          })),
+        });
+      } catch {
+        return sendJson(res, 500, { error: 'Failed to load admin users.' });
+      }
+    }
+
+    if (urlPath === '/api/admin/users' && req.method === 'POST') {
+      const session = requireAdmin(req, res, env, 'admin:users');
+      if (!session) return;
+      try {
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        const body = await readJsonBody(req);
+        const username = String(body.username || '').trim().toLowerCase();
+        const role = String(body.role || '').trim();
+        const password = typeof body.password === 'string' ? body.password : '';
+        const active = body.active !== false;
+
+        if (!/^[a-z0-9._-]{3,40}$/.test(username)) {
+          return sendJson(res, 400, {
+            error: 'Username must be 3-40 lowercase letters, numbers, dots, underscores, or hyphens.',
+          });
+        }
+        if (!ADMIN_ROLES.includes(role)) {
+          return sendJson(res, 400, { error: 'Invalid role selected.' });
+        }
+
+        const existing = await db.collection('admin_users').findOne({ username });
+        if (!existing && password.length < 8) {
+          return sendJson(res, 400, { error: 'Password must be at least 8 characters for a new account.' });
+        }
+        if (password && password.length < 8) {
+          return sendJson(res, 400, { error: 'Password must be at least 8 characters.' });
+        }
+
+        const updateFields = {
+          username,
+          role,
+          active,
+          updatedAt: new Date(),
+        };
+        if (password) {
+          updateFields.passwordHash = hashPassword(password);
+        }
+
+        await db.collection('admin_users').updateOne(
+          { username },
+          {
+            $set: updateFields,
+            $setOnInsert: { createdAt: new Date() },
+          },
+          { upsert: true }
+        );
+
+        await recordAuditLog(db, {
+          type: existing ? 'admin_user_updated' : 'admin_user_created',
+          actor: session.username,
+          role: session.role,
+          ip: getClientIp(req),
+          target: `${username} (${role})`,
+          outcome: 'ok',
+        });
+        return sendJson(res, existing ? 200 : 201, {
+          ok: true,
+          user: { username, role, active },
+        });
+      } catch (err) {
+        return sendJson(res, err.status || 500, { error: err.message || 'Failed to save user.' });
+      }
+    }
+
+    if (urlPath.startsWith('/api/admin/users/') && req.method === 'DELETE') {
+      const session = requireAdmin(req, res, env, 'admin:users');
+      if (!session) return;
+      try {
+        const username = decodeURIComponent(urlPath.slice('/api/admin/users/'.length))
+          .trim()
+          .toLowerCase();
+        if (!username) return sendJson(res, 400, { error: 'Username is required.' });
+        if (username === session.username) {
+          return sendJson(res, 400, { error: 'You cannot delete your own currently signed-in account.' });
+        }
+        const db = await getDb(env);
+        if (!db) return sendJson(res, 503, { error: 'MongoDB is not configured.' });
+        await db.collection('admin_users').deleteOne({ username });
+        await recordAuditLog(db, {
+          type: 'admin_user_deleted',
+          actor: session.username,
+          role: session.role,
+          ip: getClientIp(req),
+          target: username,
+          outcome: 'ok',
+        });
+        return sendJson(res, 200, { ok: true });
+      } catch {
+        return sendJson(res, 500, { error: 'Failed to delete user.' });
       }
     }
 
