@@ -95,6 +95,9 @@ const ALLOWED_ORIGINS = new Set([
   'https://new-hashan-projects.pages.dev',
   'https://hashanprojects.in',
   'https://www.hashanprojects.in',
+  'https://admin.hashanprojects.in',
+  'https://hashan-admin.vercel.app',
+  'https://hashan-admin.pages.dev',
   'http://127.0.0.1:5173',
   'http://localhost:5173',
 ]);
@@ -106,7 +109,9 @@ function applyCors(req, res, env) {
     origin &&
     (ALLOWED_ORIGINS.has(origin) ||
       (extraOrigin && origin === extraOrigin) ||
-      /^https:\/\/[a-z0-9-]+\.new-hashan-projects\.pages\.dev$/i.test(origin))
+      /^https:\/\/[a-z0-9-]+\.new-hashan-projects\.pages\.dev$/i.test(origin) ||
+      /^https:\/\/[a-z0-9-]+\.hashan-admin\.pages\.dev$/i.test(origin) ||
+      /^https:\/\/hashan-admin[a-z0-9-]*\.vercel\.app$/i.test(origin))
   ) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');

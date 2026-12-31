@@ -16,7 +16,6 @@ const BlogPage = lazy(() => import('./pages/BlogPage'));
 const PortfolioPage = lazy(() => import('./pages/PortfolioPage'));
 const EventsPage = lazy(() => import('./pages/EventsPage'));
 const AboutPage = lazy(() => import('./pages/AboutPage'));
-const AdminPage = lazy(() => import('./pages/AdminPage'));
 const BrandsPage = lazy(() => import('./pages/BrandsPage'));
 const BulkEnquiryPage = lazy(() => import('./pages/BulkEnquiryPage'));
 const ContactPage = lazy(() => import('./pages/ContactPage'));
@@ -63,6 +62,28 @@ function NotFoundPage() {
   );
 }
 
+function AdminRedirect() {
+  useEffect(() => {
+    window.location.replace('https://admin.hashanprojects.in');
+  }, []);
+  return (
+    <div className="mx-auto max-w-xl px-4 py-24 text-center sm:px-6">
+      <h1 className="font-display text-2xl font-bold text-navy-900">
+        Hashan Projects Admin Portal
+      </h1>
+      <p className="mt-2 text-sm text-slate-600">
+        The admin dashboard has moved to its dedicated portal.
+      </p>
+      <a
+        href="https://admin.hashanprojects.in"
+        className="mt-6 inline-flex items-center rounded-xl bg-electric-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-electric-700"
+      >
+        Open admin.hashanprojects.in
+      </a>
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <BrowserRouter useTransitions={false}>
@@ -95,7 +116,7 @@ export default function App() {
               <Route path="/portfolio" element={<PortfolioPage />} />
               <Route path="/events" element={<EventsPage />} />
               <Route path="/about" element={<AboutPage />} />
-              <Route path="/admin" element={<AdminPage />} />
+              <Route path="/admin" element={<AdminRedirect />} />
               <Route path="/contact" element={<ContactPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
