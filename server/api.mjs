@@ -279,8 +279,8 @@ export function createApiMiddleware(env = process.env) {
         const body = await readJsonBody(req);
         const currentPassword = String(body.currentPassword || '');
         const newPassword = String(body.newPassword || '');
-        if (!currentPassword || newPassword.length < 8) {
-          return sendJson(res, 400, { error: 'Current password and a new password (min 8 chars) are required.' });
+        if (!currentPassword || newPassword.length < 4) {
+          return sendJson(res, 400, { error: 'Current password and a new password (min 4 chars) are required.' });
         }
         const userDoc = await db.collection('admin_users').findOne({ username: session.username });
         const envPass = String(env.ADMIN_PASSWORD || env.ADMIN_PASSCODE || '').trim();
@@ -389,11 +389,11 @@ export function createApiMiddleware(env = process.env) {
         }
 
         const existing = await db.collection('admin_users').findOne({ username });
-        if (!existing && password.length < 8) {
-          return sendJson(res, 400, { error: 'Password must be at least 8 characters for a new account.' });
+        if (!existing && password.length < 4) {
+          return sendJson(res, 400, { error: 'Password must be at least 4 characters for a new account.' });
         }
-        if (password && password.length < 8) {
-          return sendJson(res, 400, { error: 'Password must be at least 8 characters.' });
+        if (password && password.length < 4) {
+          return sendJson(res, 400, { error: 'Password must be at least 4 characters.' });
         }
 
         const updateFields = {

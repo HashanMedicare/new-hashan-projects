@@ -33,7 +33,9 @@ test('scrypt password hashing and verification', () => {
   assert.match(hash, /^scrypt\$[0-9a-f]{32}\$[0-9a-f]{128}$/);
   assert.equal(verifyPassword('StrongPass!2026', hash), true);
   assert.equal(verifyPassword('WrongPass!2026', hash), false);
-  assert.throws(() => hashPassword('short'), /at least 8 characters/);
+  assert.throws(() => hashPassword('abc'), /at least 4 characters/);
+  const fourCharHash = hashPassword('1234');
+  assert.equal(verifyPassword('1234', fourCharHash), true);
 });
 
 test('HMAC admin session token verification and expiry', () => {
@@ -50,6 +52,9 @@ test('HMAC admin session token verification and expiry', () => {
 
 test('RBAC permissions enforce least privilege', () => {
   assert.equal(hasPermission('Super Admin', 'admin:users'), true);
+  assert.equal(hasPermission('Employee', 'products:write'), true);
+  assert.equal(hasPermission('Employee', 'inventory:manage'), true);
+  assert.equal(hasPermission('Employee', 'admin:users'), false);
   assert.equal(hasPermission('Enquiry Manager', 'enquiries:manage'), true);
   assert.equal(hasPermission('Enquiry Manager', 'products:write'), false);
   assert.equal(hasPermission('Inventory Manager', 'inventory:manage'), true);

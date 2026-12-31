@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 
 export const ADMIN_ROLES = [
   'Super Admin',
+  'Employee',
   'Inventory Manager',
   'Order Manager',
   'Content Manager',
@@ -10,6 +11,14 @@ export const ADMIN_ROLES = [
 
 const ROLE_PERMISSIONS = {
   'Super Admin': new Set(['*']),
+  Employee: new Set([
+    'products:write',
+    'inventory:manage',
+    'orders:manage',
+    'enquiries:manage',
+    'content:manage',
+    'sales:manage',
+  ]),
   'Inventory Manager': new Set(['products:write', 'inventory:manage', 'sales:manage']),
   'Order Manager': new Set(['orders:manage', 'enquiries:manage']),
   'Content Manager': new Set(['products:write', 'content:manage', 'sales:manage']),
@@ -29,8 +38,8 @@ function getAuthSecret(env = process.env) {
 
 export function hashPassword(password) {
   const clean = String(password || '');
-  if (clean.length < 8) {
-    throw Object.assign(new Error('Password must be at least 8 characters.'), { status: 400 });
+  if (clean.length < 4) {
+    throw Object.assign(new Error('Password must be at least 4 characters.'), { status: 400 });
   }
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(clean, salt, 64).toString('hex');
